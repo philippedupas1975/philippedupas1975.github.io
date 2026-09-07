@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Arbre de décision APA / ASH — démonstration</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  :root{
+    --bg:#0f1117;--surface:#1a1d27;--surface2:#232733;--border:#2a2d3e;
+    --accent:#4f8ef7;--accent2:#7c3aed;
+    --text:#e2e8f0;--muted:#94a3b8;
+    --green:#22c55e;--yellow:#f59e0b;--red:#ef4444;
+  }
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;}
+  .wrap{max-width:760px;margin:0 auto;padding:2.5rem 1.5rem 4rem;}
+  a.back{color:var(--muted);text-decoration:none;font-size:.85rem;}
+  a.back:hover{color:var(--text);}
+  h1{font-size:1.6rem;font-weight:800;margin:1.2rem 0 .4rem;}
+  .lede{color:var(--muted);font-size:.95rem;max-width:60ch;}
+  .demo-flag{display:inline-block;margin-top:1rem;background:rgba(245,158,11,.12);color:var(--yellow);
+    border:1px solid rgba(245,158,11,.3);border-radius:999px;padding:.2rem .8rem;font-size:.75rem;font-weight:700;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.6rem;margin-top:1.8rem;}
+  .step-count{font-size:.78rem;color:var(--muted);font-weight:600;letter-spacing:.4px;text-transform:uppercase;}
+  .q{font-size:1.15rem;font-weight:700;margin:.5rem 0 1.2rem;}
+  .opts{display:flex;flex-direction:column;gap:.6rem;}
+  .opt{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:.85rem 1.1rem;
+    text-align:left;font-size:.95rem;color:var(--text);cursor:pointer;transition:border-color .15s,background .15s;}
+  .opt:hover{border-color:var(--accent);background:#262b39;}
+  .opt small{display:block;color:var(--muted);font-size:.8rem;margin-top:.15rem;}
+
+  .progress{display:flex;gap:.4rem;margin-top:1.4rem;}
+  .progress i{height:4px;flex:1;border-radius:2px;background:var(--border);}
+  .progress i.done{background:var(--accent);}
+
+  .nav{display:flex;justify-content:space-between;margin-top:1.4rem;}
+  .btn{padding:.5rem 1.1rem;border-radius:8px;font-size:.85rem;font-weight:600;cursor:pointer;border:1px solid var(--border);
+    background:transparent;color:var(--text);}
+  .btn:hover{border-color:var(--accent);color:var(--accent);}
+  .btn[disabled]{opacity:.35;cursor:default;pointer-events:none;}
+
+  /* résultats */
+  .verdicts{display:grid;gap:1rem;grid-template-columns:1fr 1fr;}
+  @media(max-width:620px){.verdicts{grid-template-columns:1fr;}}
+  .v{border:1px solid var(--border);border-radius:11px;padding:1.2rem;background:var(--surface2);}
+  .v h3{font-size:1rem;margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem;}
+  .pill{font-size:.72rem;font-weight:700;padding:.15rem .6rem;border-radius:999px;white-space:nowrap;}
+  .pill.ok{background:rgba(34,197,94,.15);color:var(--green);border:1px solid rgba(34,197,94,.35);}
+  .pill.no{background:rgba(239,68,68,.13);color:var(--red);border:1px solid rgba(239,68,68,.35);}
+  .pill.maybe{background:rgba(245,158,11,.13);color:var(--yellow);border:1px solid rgba(245,158,11,.35);}
+  .v p{font-size:.86rem;color:var(--muted);}
+  .recap{font-size:.82rem;color:var(--muted);margin-top:1.2rem;border-top:1px solid var(--border);padding-top:1rem;}
+  .recap b{color:var(--text);font-weight:600;}
+  .disclaimer{margin-top:1.6rem;font-size:.78rem;color:var(--muted);background:rgba(79,142,247,.07);
+    border:1px solid rgba(79,142,247,.2);border-radius:9px;padding:.9rem 1.1rem;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">← Retour au portfolio</a>
+  <h1>Arbre de décision — APA &amp; ASH</h1>
+  <p class="lede">Petit questionnaire qui oriente vers l'éligibilité <em>de principe</em> à l'Allocation
+  personnalisée d'autonomie (APA) et à l'Aide sociale à l'hébergement (ASH), à partir des critères publics.</p>
+  <span class="demo-flag">Démonstration · logique de branchement · aucune donnée saisie n'est transmise</span>
+
+  <div class="card" id="card"></div>
+
+  <div class="disclaimer">
+    Outil indicatif, sans valeur officielle. Les règles APA/ASH évoluent et comportent des cas particuliers
+    (dérogations d'âge, établissement habilité, obligés alimentaires, récupération sur succession…).
+    Seul le Conseil départemental statue sur un dossier réel.
+  </div>
+</div>
+
+<script>
+/* ---- définition du parcours ---- */
+const STEPS = [
+  { key:'age', q:"Âge de la personne concernée",
+    opts:[
+      {v:'60_64', t:"60 à 64 ans"},
+      {v:'65p',   t:"65 ans ou plus"},
+      {v:'m60',   t:"Moins de 60 ans", s:"Hors champ APA « personne âgée » — voir PCH / aides handicap"}
+    ]},
+  { key:'residence', q:"Résidence",
+    opts:[
+      {v:'stable', t:"Réside en France de façon stable et régulière"},
+      {v:'non',    t:"Pas de résidence stable en France"}
+    ]},
+  { key:'autonomie', q:"Niveau de perte d'autonomie (grille AGGIR estimée)",
+    opts:[
+      {v:'gir12', t:"GIR 1 ou 2", s:"Dépendance forte à totale"},
+      {v:'gir34', t:"GIR 3 ou 4", s:"Dépendance partielle"},
+      {v:'gir56', t:"GIR 5 ou 6", s:"Autonome ou peu dépendant"},
+      {v:'nsp',   t:"Non évalué / je ne sais pas"}
+    ]},
+  { key:'lieu', q:"Lieu de vie envisagé",
+    opts:[
+      {v:'domicile', t:"À domicile"},
+      {v:'ehpad',    t:"En EHPAD / établissement"}
+    ]},
+  { key:'ressources', q:"Les ressources couvrent-elles le coût de l'hébergement ?",
+    opts:[
+      {v:'oui',  t:"Oui, globalement"},
+      {v:'non',  t:"Non, il manque une part importante"},
+      {v:'na',   t:"Sans objet (maintien à domicile)"}
+    ]},
+];
+
+const state = { i:0, ans:{} };
+const card = document.getElementById('card');
+
+function render(){
+  if(state.i >= STEPS.length){ return renderResult(); }
+  const st = STEPS[state.i];
+  card.innerHTML = `
+    <div class="step-count">Étape ${state.i+1} / ${STEPS.length}</div>
+    <div class="q">${st.q}</div>
+    <div class="opts">
+      ${st.opts.map(o=>`<button class="opt" data-v="${o.v}">${o.t}${o.s?`<small>${o.s}</small>`:''}</button>`).join('')}
+    </div>
+    <div class="progress">${STEPS.map((_,k)=>`<i class="${k<state.i?'done':''}"></i>`).join('')}</div>
+    <div class="nav">
+      <button class="btn" id="prev" ${state.i===0?'disabled':''}>← Précédent</button>
+      <span></span>
+    </div>`;
+  card.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+    state.ans[st.key]=b.dataset.v; state.i++; render();
+  });
+  const p=card.querySelector('#prev'); if(p) p.onclick=()=>{ state.i--; render(); };
+}
+
+function verdict(cls,label){ return `<span class="pill ${cls}">${label}</span>`; }
+
+function evalAPA(a){
+  if(a.age==='m60' || a.residence==='non')
+    return ['no','Non éligible','Condition d\'âge (60 ans) ou de résidence stable non remplie.'];
+  if(a.autonomie==='gir56')
+    return ['no','Non éligible','L\'APA suppose un classement en GIR 1 à 4. En GIR 5-6, se tourner vers l\'action sociale de la caisse de retraite.'];
+  if(a.autonomie==='nsp')
+    return ['maybe','À évaluer','L\'éligibilité dépend du classement GIR, établi par une équipe médico-sociale du Département.'];
+  const lieu = a.lieu==='ehpad' ? 'APA en établissement (versée à l\'EHPAD, réduit le tarif dépendance)' : 'APA à domicile (finance un plan d\'aide personnalisé)';
+  return ['ok','Éligible sur le principe',`GIR ${a.autonomie==='gir12'?'1-2':'3-4'} + 60 ans + résidence stable. Forme : ${lieu}. Le montant est modulé selon les revenus, sans condition de ressources pour ouvrir le droit.`];
+}
+
+function evalASH(a){
+  if(a.residence==='non')
+    return ['no','Non éligible','Résidence stable et régulière en France requise.'];
+  if(a.lieu!=='ehpad' || a.ressources==='na')
+    return ['no','Sans objet','L\'ASH prend en charge une partie des frais d\'hébergement en établissement habilité à l\'aide sociale.'];
+  if(a.age==='m60')
+    return ['maybe','Sous condition','Âge de principe : 65 ans (ou 60 ans en cas d\'inaptitude au travail reconnue).'];
+  if(a.ressources==='oui')
+    return ['no','Peu probable','L\'ASH intervient quand les ressources (et la participation des obligés alimentaires) ne suffisent pas à payer l\'hébergement.'];
+  if(a.ressources==='non')
+    return ['ok','Éligible sur le principe','Ressources insuffisantes + établissement habilité. À noter : appel aux obligés alimentaires, participation ~90 % des revenus du résident, et récupération possible sur la succession.'];
+  return ['maybe','À vérifier','Dépend du reste à charge réel après ressources et aides.'];
+}
+
+function renderResult(){
+  const a = state.ans;
+  const [ca,la,ta] = evalAPA(a);
+  const [cs,ls,ts] = evalASH(a);
+  const labels = {
+    age:{'60_64':'60-64 ans','65p':'65 ans ou +','m60':'moins de 60 ans'},
+    residence:{stable:'résidence stable',non:'pas de résidence stable'},
+    autonomie:{gir12:'GIR 1-2',gir34:'GIR 3-4',gir56:'GIR 5-6',nsp:'GIR non évalué'},
+    lieu:{domicile:'à domicile',ehpad:'en établissement'},
+    ressources:{oui:'ressources suffisantes',non:'ressources insuffisantes',na:'sans objet'}
+  };
+  card.innerHTML = `
+    <div class="step-count">Résultat</div>
+    <div class="q" style="margin-bottom:1rem">Orientation d'éligibilité</div>
+    <div class="verdicts">
+      <div class="v"><h3>APA ${verdict(ca,la)}</h3><p>${ta}</p></div>
+      <div class="v"><h3>ASH ${verdict(cs,ls)}</h3><p>${ts}</p></div>
+    </div>
+    <div class="recap"><b>Vos réponses :</b> ${Object.keys(a).map(k=>labels[k]?.[a[k]]||a[k]).join(' · ')}</div>
+    <div class="nav"><button class="btn" id="restart">↻ Recommencer</button><span></span></div>`;
+  card.querySelector('#restart').onclick=()=>{ state.i=0; state.ans={}; render(); };
+}
+
+render();
+</script>
+</body>
+</html>

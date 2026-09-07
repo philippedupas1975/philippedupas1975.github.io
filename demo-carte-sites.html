@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Carte interactive de sites — démonstration</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  :root{
+    --bg:#0f1117;--surface:#1a1d27;--surface2:#232733;--border:#2a2d3e;
+    --accent:#4f8ef7;--accent2:#7c3aed;--text:#e2e8f0;--muted:#94a3b8;--green:#22c55e;
+  }
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;}
+  .wrap{max-width:1060px;margin:0 auto;padding:2.5rem 1.5rem 4rem;}
+  a.back{color:var(--muted);text-decoration:none;font-size:.85rem;}
+  a.back:hover{color:var(--text);}
+  h1{font-size:1.6rem;font-weight:800;margin:1.2rem 0 .4rem;}
+  .lede{color:var(--muted);font-size:.95rem;max-width:68ch;}
+  .demo-flag{display:inline-block;margin-top:1rem;background:rgba(245,158,11,.12);color:#f59e0b;
+    border:1px solid rgba(245,158,11,.3);border-radius:999px;padding:.2rem .8rem;font-size:.75rem;font-weight:700;}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:1.4rem;margin-top:1.8rem;}
+  @media(max-width:800px){.layout{grid-template-columns:1fr;}}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.2rem;}
+  .panel h2{font-size:.82rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:.9rem;}
+
+  /* tile map */
+  .map{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:1fr;gap:.4rem;aspect-ratio:5/6;}
+  .reg{border:1px solid var(--border);background:var(--surface2);border-radius:8px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;padding:.3rem;
+    font-size:.62rem;text-align:center;color:var(--muted);transition:all .15s;line-height:1.15;}
+  .reg:hover{border-color:var(--accent);color:var(--text);}
+  .reg .n{font-size:.95rem;font-weight:800;color:var(--text);}
+  .reg.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .reg.active .n{color:#fff;}
+  .reg.empty{opacity:.3;cursor:default;pointer-events:none;}
+
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.9rem;}
+  .count{font-size:.85rem;color:var(--muted);}
+  .count b{color:var(--text);font-size:1.05rem;}
+  .btn{padding:.4rem 1rem;border-radius:7px;font-size:.8rem;font-weight:600;cursor:pointer;
+    border:1px solid var(--border);background:transparent;color:var(--text);}
+  .btn:hover{border-color:var(--accent);color:var(--accent);}
+
+  .list{display:flex;flex-direction:column;gap:.5rem;max-height:430px;overflow:auto;}
+  .site{border:1px solid var(--border);background:var(--surface2);border-radius:8px;padding:.7rem .9rem;}
+  .site .t{font-size:.9rem;font-weight:700;}
+  .site .m{font-size:.78rem;color:var(--muted);margin-top:.1rem;}
+  .tag{display:inline-block;font-size:.68rem;font-weight:700;padding:.08rem .5rem;border-radius:999px;
+    background:rgba(79,142,247,.12);color:var(--accent);border:1px solid rgba(79,142,247,.25);margin-left:.4rem;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">← Retour au portfolio</a>
+  <h1>Carte interactive de sites</h1>
+  <p class="lede">Reprise de la mécanique d'une carte nationale d'établissements conçue pour LNA Santé
+  (sélection par région, filtrage, panneau de détail) — ici avec un réseau <strong>fictif</strong> et une
+  carte en « tuiles » schématique plutôt qu'un fond géographique.</p>
+  <span class="demo-flag">Démonstration · données fictives</span>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>Régions — cliquer pour filtrer</h2>
+      <div class="map" id="map"></div>
+    </div>
+    <div class="panel">
+      <div class="toolbar">
+        <span class="count" id="count"></span>
+        <button class="btn" id="reset">Toutes les régions</button>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* grille schématique des 13 régions métropolitaines : [colonne, ligne] sur 5x6 */
+const REGIONS = {
+  "Hauts-de-France":            [3,1],
+  "Normandie":                  [2,2],
+  "Île-de-France":              [3,2],
+  "Grand Est":                  [4,2],
+  "Bretagne":                   [1,3],
+  "Pays de la Loire":           [2,3],
+  "Centre-Val de Loire":        [3,3],
+  "Bourgogne-Franche-Comté":    [4,3],
+  "Nouvelle-Aquitaine":         [2,4],
+  "Auvergne-Rhône-Alpes":       [4,4],
+  "Occitanie":                  [3,5],
+  "Provence-Alpes-Côte d'Azur": [4,5],
+  "Corse":                      [5,6],
+};
+
+/* réseau FICTIF — noms et villes inventés pour la démo */
+const SITES = [
+  ["Résidence Les Tilleuls","Amiens","Hauts-de-France","EHPAD"],
+  ["Villa Bellevue","Lille","Hauts-de-France","EHPAD"],
+  ["Le Clos Normand","Caen","Normandie","EHPAD"],
+  ["Résidence du Bocage","Rouen","Normandie","SSR"],
+  ["Les Jardins de Seine","Paris 14e","Île-de-France","EHPAD"],
+  ["Résidence Monceau","Boulogne-Billancourt","Île-de-France","EHPAD"],
+  ["Cottage Saint-Maur","Saint-Maur-des-Fossés","Île-de-France","SSR"],
+  ["Les Vignes d'Alsace","Colmar","Grand Est","EHPAD"],
+  ["Résidence Stanislas","Nancy","Grand Est","EHPAD"],
+  ["Ty Avel","Quimper","Bretagne","EHPAD"],
+  ["Résidence de l'Odet","Rennes","Bretagne","SSR"],
+  ["Le Grand Chêne","Nantes","Pays de la Loire","EHPAD"],
+  ["Résidence Loire-Vallée","Angers","Pays de la Loire","EHPAD"],
+  ["Les Bords de Loire","Le Mans","Pays de la Loire","SSR"],
+  ["Résidence Sologne","Orléans","Centre-Val de Loire","EHPAD"],
+  ["Villa Rabelais","Tours","Centre-Val de Loire","EHPAD"],
+  ["Clos des Vignes","Dijon","Bourgogne-Franche-Comté","EHPAD"],
+  ["Résidence Comtoise","Besançon","Bourgogne-Franche-Comté","SSR"],
+  ["Résidence Aquitaine","Bordeaux","Nouvelle-Aquitaine","EHPAD"],
+  ["Villa Pey-Berland","Pau","Nouvelle-Aquitaine","EHPAD"],
+  ["Les Pins de l'Océan","La Rochelle","Nouvelle-Aquitaine","SSR"],
+  ["Résidence du Parc","Limoges","Nouvelle-Aquitaine","EHPAD"],
+  ["Le Belvédère","Lyon 6e","Auvergne-Rhône-Alpes","EHPAD"],
+  ["Résidence des Dômes","Clermont-Ferrand","Auvergne-Rhône-Alpes","EHPAD"],
+  ["Villa Mont-Blanc","Annecy","Auvergne-Rhône-Alpes","SSR"],
+  ["Les Oliviers","Montpellier","Occitanie","EHPAD"],
+  ["Résidence Garonne","Toulouse","Occitanie","EHPAD"],
+  ["Villa Camargue","Nîmes","Occitanie","SSR"],
+  ["Résidence Mistral","Aix-en-Provence","Provence-Alpes-Côte d'Azur","EHPAD"],
+  ["Les Terrasses du Port","Marseille 8e","Provence-Alpes-Côte d'Azur","EHPAD"],
+  ["Villa Baie des Anges","Nice","Provence-Alpes-Côte d'Azur","SSR"],
+  ["Résidence Cyrnéa","Ajaccio","Corse","EHPAD"],
+];
+
+let selected = null;
+const mapEl = document.getElementById('map');
+const listEl = document.getElementById('list');
+const countEl = document.getElementById('count');
+
+function countByRegion(r){ return SITES.filter(s=>s[2]===r).length; }
+
+function buildMap(){
+  mapEl.innerHTML='';
+  Object.entries(REGIONS).forEach(([name,[c,r]])=>{
+    const n = countByRegion(name);
+    const d = document.createElement('button');
+    d.className='reg'+(n===0?' empty':'')+(selected===name?' active':'');
+    d.style.gridColumn=c; d.style.gridRow=r;
+    d.innerHTML=`<span class="n">${n}</span><span>${name.replace(/-/g,'‑')}</span>`;
+    d.title=name;
+    if(n>0) d.onclick=()=>{ selected = (selected===name?null:name); render(); };
+    mapEl.appendChild(d);
+  });
+}
+
+function render(){
+  buildMap();
+  const rows = selected ? SITES.filter(s=>s[2]===selected) : SITES;
+  countEl.innerHTML = `<b>${rows.length}</b> site${rows.length>1?'s':''} ${selected?('· '+selected):'· réseau complet'}`;
+  listEl.innerHTML = rows.map(([t,v,r,ty])=>`
+    <div class="site">
+      <div class="t">${t}<span class="tag">${ty}</span></div>
+      <div class="m">${v} — ${r}</div>
+    </div>`).join('');
+}
+
+document.getElementById('reset').onclick=()=>{ selected=null; render(); };
+render();
+</script>
+</body>
+</html>
