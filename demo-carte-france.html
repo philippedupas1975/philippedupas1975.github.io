@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Carte de France — préfectures & population</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  :root{
+    --bg:#0f1117;--surface:#1a1d27;--surface2:#232733;--border:#2a2d3e;
+    --accent:#4f8ef7;--accent2:#7c3aed;--text:#e2e8f0;--muted:#94a3b8;
+    --pref:#4f8ef7;--sous:#f59e0b;
+  }
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.55;}
+  .wrap{max-width:1100px;margin:0 auto;padding:2rem 1.3rem 4rem;}
+  a.back{color:var(--muted);text-decoration:none;font-size:.85rem;}
+  a.back:hover{color:var(--text);}
+  h1{font-size:1.5rem;font-weight:800;margin:1rem 0 .3rem;}
+  .lede{color:var(--muted);font-size:.92rem;max-width:75ch;}
+  .demo-flag{display:inline-block;margin-top:.9rem;background:rgba(79,142,247,.1);color:var(--accent);
+    border:1px solid rgba(79,142,247,.28);border-radius:999px;padding:.2rem .8rem;font-size:.74rem;font-weight:700;}
+
+  .tabs{display:flex;gap:.3rem;margin:1.5rem 0 1rem;border-bottom:1px solid var(--border);}
+  .tab{background:none;border:none;color:var(--muted);font:inherit;font-size:.9rem;font-weight:600;
+    padding:.6rem 1rem;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;}
+  .tab:hover{color:var(--text);}
+  .tab.on{color:var(--accent);border-bottom-color:var(--accent);}
+
+  .panel[hidden]{display:none;}
+
+  /* carte */
+  .bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-bottom:.8rem;font-size:.85rem;}
+  .bar input,.bar select{background:var(--surface2);color:var(--text);border:1px solid var(--border);
+    border-radius:7px;padding:.4rem .6rem;font:inherit;font-size:.85rem;}
+  .bar input{min-width:200px;}
+  .legend{display:flex;gap:1rem;align-items:center;color:var(--muted);}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:.35rem;border:1px solid rgba(255,255,255,.35);}
+  .dot.p{background:var(--pref);}
+  .dot.s{background:var(--sous);}
+  #map{height:560px;border:1px solid var(--border);border-radius:12px;background:#0b0e14;}
+  .dom-row{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.7rem;}
+  .dom-row button{background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:999px;
+    padding:.25rem .7rem;font:inherit;font-size:.75rem;cursor:pointer;}
+  .dom-row button:hover{border-color:var(--accent);color:var(--accent);}
+  .leaflet-popup-content{font:13px/1.5 'Segoe UI',system-ui,sans-serif;}
+  .pp-t{font-weight:700;font-size:.95rem;}
+  .pp-m{color:#555;}
+
+  /* population */
+  .stat{display:flex;gap:1.6rem;flex-wrap:wrap;margin-bottom:1rem;font-size:.85rem;color:var(--muted);}
+  .stat b{color:var(--text);font-size:1.15rem;display:block;}
+  table{width:100%;border-collapse:collapse;font-size:.85rem;}
+  th,td{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--border);}
+  th{color:var(--muted);font-weight:600;cursor:pointer;user-select:none;white-space:nowrap;position:sticky;top:0;background:var(--bg);}
+  th.num,td.num{text-align:right;font-variant-numeric:tabular-nums;}
+  th[aria-sort="descending"]::after{content:" ▾";}
+  th[aria-sort="ascending"]::after{content:" ▴";}
+  tbody tr:hover{background:var(--surface);}
+  .barcell{position:relative;min-width:120px;}
+  .barcell i{position:absolute;left:.6rem;top:50%;transform:translateY(-50%);height:8px;border-radius:4px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));}
+  .tbl-scroll{max-height:600px;overflow:auto;border:1px solid var(--border);border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">← Retour au portfolio</a>
+  <h1>Carte de France — préfectures & sous-préfectures</h1>
+  <p class="lede">Reprise de la mécanique d'une carte nationale interactive (Leaflet, marqueurs filtrables,
+  onglets) conçue à l'origine pour cartographier un réseau d'établissements. Ici avec des données publiques :
+  les 101 préfectures, 233 sous-préfectures et la population de chaque département.</p>
+  <span class="demo-flag">Données publiques · geo.api.gouv.fr + découpage administratif Etalab</span>
+
+  <div class="tabs">
+    <button class="tab on" data-p="map">Carte</button>
+    <button class="tab" data-p="pop">Population par département</button>
+  </div>
+
+  <section class="panel" data-p="map">
+    <div class="bar">
+      <input id="q" type="search" placeholder="Rechercher une ville / un département…" />
+      <select id="filt">
+        <option value="all">Préfectures + sous-préfectures</option>
+        <option value="P">Préfectures seules</option>
+        <option value="S">Sous-préfectures seules</option>
+      </select>
+      <span class="legend"><span><span class="dot p"></span>Préfecture</span><span><span class="dot s"></span>Sous-préfecture</span></span>
+    </div>
+    <div id="map"></div>
+    <div class="dom-row" id="dom"></div>
+  </section>
+
+  <section class="panel" data-p="pop" hidden>
+    <div class="stat">
+      <span>Population totale<b id="s-total"></b></span>
+      <span>Départements<b id="s-count"></b></span>
+      <span>Le plus peuplé<b id="s-max"></b></span>
+      <span>Le moins peuplé<b id="s-min"></b></span>
+    </div>
+    <div class="tbl-scroll">
+      <table id="tbl">
+        <thead><tr>
+          <th data-k="code">Code</th>
+          <th data-k="nom">Département</th>
+          <th data-k="pop" class="num" aria-sort="descending">Population</th>
+          <th data-k="pref" class="num">Préf.</th>
+          <th data-k="sous" class="num">Sous-préf.</th>
+          <th data-k="pop">Poids</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* ---------- données (générées le 2026-09-07, sources publiques) ---------- */
+const DEPTS = {"10":{"nom":"Aube","pop":310447},"11":{"nom":"Aude","pop":379648},"12":{"nom":"Aveyron","pop":279609},"13":{"nom":"Bouches-du-Rhône","pop":2087658},"14":{"nom":"Calvados","pop":709441},"15":{"nom":"Cantal","pop":144196},"16":{"nom":"Charente","pop":352683},"17":{"nom":"Charente-Maritime","pop":672279},"18":{"nom":"Cher","pop":298660},"19":{"nom":"Corrèze","pop":240826},"21":{"nom":"Côte-d'Or","pop":540100},"22":{"nom":"Côtes-d'Armor","pop":611859},"23":{"nom":"Creuse","pop":115527},"24":{"nom":"Dordogne","pop":417614},"25":{"nom":"Doubs","pop":547163},"26":{"nom":"Drôme","pop":524207},"27":{"nom":"Eure","pop":602714},"28":{"nom":"Eure-et-Loir","pop":433129},"29":{"nom":"Finistère","pop":933455},"30":{"nom":"Gard","pop":770940},"31":{"nom":"Haute-Garonne","pop":1471468},"32":{"nom":"Gers","pop":192645},"33":{"nom":"Gironde","pop":1690493},"34":{"nom":"Hérault","pop":1230289},"35":{"nom":"Ille-et-Vilaine","pop":1120666},"36":{"nom":"Indre","pop":216069},"37":{"nom":"Indre-et-Loire","pop":619362},"38":{"nom":"Isère","pop":1298990},"39":{"nom":"Jura","pop":257973},"40":{"nom":"Landes","pop":433570},"41":{"nom":"Loir-et-Cher","pop":328543},"42":{"nom":"Loire","pop":774133},"43":{"nom":"Haute-Loire","pop":228654},"44":{"nom":"Loire-Atlantique","pop":1487570},"45":{"nom":"Loiret","pop":691268},"46":{"nom":"Lot","pop":176473},"47":{"nom":"Lot-et-Garonne","pop":333602},"48":{"nom":"Lozère","pop":76486},"49":{"nom":"Maine-et-Loire","pop":833776},"50":{"nom":"Manche","pop":497522},"51":{"nom":"Marne","pop":563076},"52":{"nom":"Haute-Marne","pop":168331},"53":{"nom":"Mayenne","pop":305468},"54":{"nom":"Meurthe-et-Moselle","pop":732236},"55":{"nom":"Meuse","pop":180290},"56":{"nom":"Morbihan","pop":783390},"57":{"nom":"Moselle","pop":1051309},"58":{"nom":"Nièvre","pop":201417},"59":{"nom":"Nord","pop":2615635},"60":{"nom":"Oise","pop":829899},"61":{"nom":"Orne","pop":275201},"62":{"nom":"Pas-de-Calais","pop":1457905},"63":{"nom":"Puy-de-Dôme","pop":664453},"64":{"nom":"Pyrénées-Atlantiques","pop":706564},"65":{"nom":"Hautes-Pyrénées","pop":231349},"66":{"nom":"Pyrénées-Orientales","pop":496855},"67":{"nom":"Bas-Rhin","pop":1163810},"68":{"nom":"Haut-Rhin","pop":770738},"69":{"nom":"Rhône","pop":1914667},"70":{"nom":"Haute-Saône","pop":233185},"71":{"nom":"Saône-et-Loire","pop":550310},"72":{"nom":"Sarthe","pop":566733},"73":{"nom":"Savoie","pop":448226},"74":{"nom":"Haute-Savoie","pop":861158},"75":{"nom":"Paris","pop":2103778},"76":{"nom":"Seine-Maritime","pop":1260964},"77":{"nom":"Seine-et-Marne","pop":1468108},"78":{"nom":"Yvelines","pop":1485086},"79":{"nom":"Deux-Sèvres","pop":375229},"80":{"nom":"Somme","pop":565413},"81":{"nom":"Tarn","pop":397352},"82":{"nom":"Tarn-et-Garonne","pop":265817},"83":{"nom":"Var","pop":1119307},"84":{"nom":"Vaucluse","pop":572056},"85":{"nom":"Vendée","pop":713609},"86":{"nom":"Vienne","pop":438897},"87":{"nom":"Haute-Vienne","pop":373167},"88":{"nom":"Vosges","pop":357248},"89":{"nom":"Yonne","pop":332267},"90":{"nom":"Territoire de Belfort","pop":140255},"91":{"nom":"Essonne","pop":1338485},"92":{"nom":"Hauts-de-Seine","pop":1654712},"93":{"nom":"Seine-Saint-Denis","pop":1704316},"94":{"nom":"Val-de-Marne","pop":1426929},"95":{"nom":"Val-d'Oise","pop":1281653},"971":{"nom":"Guadeloupe","pop":384160},"972":{"nom":"Martinique","pop":360630},"973":{"nom":"Guyane","pop":293996},"974":{"nom":"La Réunion","pop":889679},"976":{"nom":"Mayotte","pop":256518},"01":{"nom":"Ain","pop":679344},"02":{"nom":"Aisne","pop":523342},"03":{"nom":"Allier","pop":333298},"04":{"nom":"Alpes-de-Haute-Provence","pop":168054},"05":{"nom":"Hautes-Alpes","pop":143467},"06":{"nom":"Alpes-Maritimes","pop":1128418},"07":{"nom":"Ardèche","pop":334231},"08":{"nom":"Ardennes","pop":265893},"09":{"nom":"Ariège","pop":155722},"2A":{"nom":"Corse-du-Sud","pop":168306},"2B":{"nom":"Haute-Corse","pop":187180}};
+const POINTS = [{"n":"Bourg-en-Bresse","d":"01","t":"P","lat":46.2027,"lng":5.2469,"pop":42372},{"n":"Laon","d":"02","t":"P","lat":49.5711,"lng":3.613,"pop":24220},{"n":"Moulins","d":"03","t":"P","lat":46.5591,"lng":3.3255,"pop":19206},{"n":"Digne-les-Bains","d":"04","t":"P","lat":44.0954,"lng":6.2495,"pop":17979},{"n":"Gap","d":"05","t":"P","lat":44.5797,"lng":6.0616,"pop":41293},{"n":"Nice","d":"06","t":"P","lat":43.7032,"lng":7.2528,"pop":357737},{"n":"Privas","d":"07","t":"P","lat":44.7214,"lng":4.5949,"pop":8538},{"n":"Charleville-Mézières","d":"08","t":"P","lat":49.7802,"lng":4.7304,"pop":45560},{"n":"Foix","d":"09","t":"P","lat":42.9701,"lng":1.609,"pop":9934},{"n":"Troyes","d":"10","t":"P","lat":48.2924,"lng":4.0761,"pop":62088},{"n":"Carcassonne","d":"11","t":"P","lat":43.2078,"lng":2.3491,"pop":46080},{"n":"Rodez","d":"12","t":"P","lat":44.3591,"lng":2.5699,"pop":23981},{"n":"Marseille","d":"13","t":"P","lat":43.2803,"lng":5.3806,"pop":886040},{"n":"Caen","d":"14","t":"P","lat":49.1846,"lng":-0.3722,"pop":109400},{"n":"Aurillac","d":"15","t":"P","lat":44.9281,"lng":2.4416,"pop":26214},{"n":"Angoulême","d":"16","t":"P","lat":45.6458,"lng":0.145,"pop":41908},{"n":"La Rochelle","d":"17","t":"P","lat":46.162,"lng":-1.1765,"pop":79851},{"n":"Bourges","d":"18","t":"P","lat":47.078,"lng":2.3983,"pop":64186},{"n":"Tulle","d":"19","t":"P","lat":45.2685,"lng":1.7663,"pop":13401},{"n":"Dijon","d":"21","t":"P","lat":47.3319,"lng":5.0322,"pop":161830},{"n":"Saint-Brieuc","d":"22","t":"P","lat":48.5108,"lng":-2.7657,"pop":44364},{"n":"Guéret","d":"23","t":"P","lat":46.1585,"lng":1.8705,"pop":12955},{"n":"Périgueux","d":"24","t":"P","lat":45.1939,"lng":0.7105,"pop":29055},{"n":"Besançon","d":"25","t":"P","lat":47.2602,"lng":6.0123,"pop":118489},{"n":"Valence","d":"26","t":"P","lat":44.9234,"lng":4.9164,"pop":64458},{"n":"Évreux","d":"27","t":"P","lat":49.018,"lng":1.1406,"pop":49360},{"n":"Chartres","d":"28","t":"P","lat":48.4481,"lng":1.5046,"pop":38324},{"n":"Quimper","d":"29","t":"P","lat":47.9982,"lng":-4.0972,"pop":64385},{"n":"Ajaccio","d":"2A","t":"P","lat":41.9228,"lng":8.7058,"pop":76320},{"n":"Bastia","d":"2B","t":"P","lat":42.6861,"lng":9.424,"pop":46867},{"n":"Nîmes","d":"30","t":"P","lat":43.8322,"lng":4.3429,"pop":151839},{"n":"Toulouse","d":"31","t":"P","lat":43.6007,"lng":1.4328,"pop":514819},{"n":"Auch","d":"32","t":"P","lat":43.6602,"lng":0.5673,"pop":22428},{"n":"Bordeaux","d":"33","t":"P","lat":44.8624,"lng":-0.5848,"pop":267991},{"n":"Montpellier","d":"34","t":"P","lat":43.61,"lng":3.8742,"pop":310240},{"n":"Rennes","d":"35","t":"P","lat":48.1159,"lng":-1.6884,"pop":230890},{"n":"Châteauroux","d":"36","t":"P","lat":46.8023,"lng":1.6903,"pop":42963},{"n":"Tours","d":"37","t":"P","lat":47.3943,"lng":0.6949,"pop":139259},{"n":"Grenoble","d":"38","t":"P","lat":45.1842,"lng":5.7155,"pop":156140},{"n":"Lons-le-Saunier","d":"39","t":"P","lat":46.6758,"lng":5.5574,"pop":16618},{"n":"Mont-de-Marsan","d":"40","t":"P","lat":43.8931,"lng":-0.5009,"pop":31592},{"n":"Blois","d":"41","t":"P","lat":47.5813,"lng":1.3049,"pop":47219},{"n":"Saint-Étienne","d":"42","t":"P","lat":45.4241,"lng":4.3665,"pop":173136},{"n":"Le Puy-en-Velay","d":"43","t":"P","lat":45.0283,"lng":3.8973,"pop":18540},{"n":"Nantes","d":"44","t":"P","lat":47.2382,"lng":-1.5603,"pop":327734},{"n":"Orléans","d":"45","t":"P","lat":47.8734,"lng":1.9122,"pop":116357},{"n":"Cahors","d":"46","t":"P","lat":44.4565,"lng":1.439,"pop":20050},{"n":"Agen","d":"47","t":"P","lat":44.201,"lng":0.6302,"pop":32801},{"n":"Mende","d":"48","t":"P","lat":44.5349,"lng":3.4909,"pop":12464},{"n":"Angers","d":"49","t":"P","lat":47.4819,"lng":-0.5629,"pop":159022},{"n":"Saint-Lô","d":"50","t":"P","lat":49.1123,"lng":-1.0812,"pop":19471},{"n":"Châlons-en-Champagne","d":"51","t":"P","lat":48.9656,"lng":4.3801,"pop":42971},{"n":"Chaumont","d":"52","t":"P","lat":48.0965,"lng":5.1566,"pop":20827},{"n":"Laval","d":"53","t":"P","lat":48.0578,"lng":-0.7692,"pop":49400},{"n":"Nancy","d":"54","t":"P","lat":48.6881,"lng":6.1734,"pop":103671},{"n":"Bar-le-Duc","d":"55","t":"P","lat":48.7628,"lng":5.1732,"pop":14607},{"n":"Vannes","d":"56","t":"P","lat":47.6577,"lng":-2.7485,"pop":55790},{"n":"Metz","d":"57","t":"P","lat":49.1048,"lng":6.1962,"pop":122572},{"n":"Nevers","d":"58","t":"P","lat":46.9852,"lng":3.1598,"pop":33085},{"n":"Lille","d":"59","t":"P","lat":50.6311,"lng":3.0468,"pop":238246},{"n":"Beauvais","d":"60","t":"P","lat":49.4425,"lng":2.0877,"pop":55550},{"n":"Alençon","d":"61","t":"P","lat":48.431,"lng":0.0923,"pop":25490},{"n":"Arras","d":"62","t":"P","lat":50.2893,"lng":2.7679,"pop":42875},{"n":"Clermont-Ferrand","d":"63","t":"P","lat":45.787,"lng":3.1127,"pop":146351},{"n":"Pau","d":"64","t":"P","lat":43.3219,"lng":-0.3435,"pop":80441},{"n":"Tarbes","d":"65","t":"P","lat":43.2387,"lng":0.0653,"pop":44399},{"n":"Perpignan","d":"66","t":"P","lat":42.699,"lng":2.9045,"pop":121616},{"n":"Strasbourg","d":"67","t":"P","lat":48.5691,"lng":7.7621,"pop":293771},{"n":"Colmar","d":"68","t":"P","lat":48.1115,"lng":7.3924,"pop":66970},{"n":"Lyon","d":"69","t":"P","lat":45.758,"lng":4.8351,"pop":519127},{"n":"Vesoul","d":"70","t":"P","lat":47.6323,"lng":6.1523,"pop":15078},{"n":"Mâcon","d":"71","t":"P","lat":46.3265,"lng":4.8083,"pop":35177},{"n":"Le Mans","d":"72","t":"P","lat":47.9819,"lng":0.1957,"pop":146249},{"n":"Chambéry","d":"73","t":"P","lat":45.5822,"lng":5.9064,"pop":59964},{"n":"Annecy","d":"74","t":"P","lat":45.9024,"lng":6.1264,"pop":132117},{"n":"Paris","d":"75","t":"P","lat":48.8589,"lng":2.347,"pop":2103778},{"n":"Rouen","d":"76","t":"P","lat":49.4412,"lng":1.0912,"pop":117662},{"n":"Melun","d":"77","t":"P","lat":48.5421,"lng":2.6552,"pop":45995},{"n":"Versailles","d":"78","t":"P","lat":48.8039,"lng":2.1191,"pop":84095},{"n":"Niort","d":"79","t":"P","lat":46.3274,"lng":-0.4613,"pop":59854},{"n":"Amiens","d":"80","t":"P","lat":49.8987,"lng":2.2847,"pop":136449},{"n":"Albi","d":"81","t":"P","lat":43.929,"lng":2.1323,"pop":51290},{"n":"Montauban","d":"82","t":"P","lat":44.0217,"lng":1.3646,"pop":62945},{"n":"Toulon","d":"83","t":"P","lat":43.1364,"lng":5.9334,"pop":179116},{"n":"Avignon","d":"84","t":"P","lat":43.9416,"lng":4.8333,"pop":92188},{"n":"La Roche-sur-Yon","d":"85","t":"P","lat":46.6659,"lng":-1.4162,"pop":54849},{"n":"Poitiers","d":"86","t":"P","lat":46.5846,"lng":0.3715,"pop":89916},{"n":"Limoges","d":"87","t":"P","lat":45.8567,"lng":1.226,"pop":129937},{"n":"Épinal","d":"88","t":"P","lat":48.1637,"lng":6.4867,"pop":32251},{"n":"Auxerre","d":"89","t":"P","lat":47.7939,"lng":3.5821,"pop":35097},{"n":"Belfort","d":"90","t":"P","lat":47.6458,"lng":6.841,"pop":45912},{"n":"Évry-Courcouronnes","d":"91","t":"P","lat":48.6287,"lng":2.4313,"pop":66919},{"n":"Nanterre","d":"92","t":"P","lat":48.8974,"lng":2.2018,"pop":97783},{"n":"Bobigny","d":"93","t":"P","lat":48.9073,"lng":2.4432,"pop":56927},{"n":"Créteil","d":"94","t":"P","lat":48.7845,"lng":2.4523,"pop":93397},{"n":"Pontoise","d":"95","t":"P","lat":49.0488,"lng":2.0996,"pop":31970},{"n":"Basse-Terre","d":"971","t":"P","lat":15.9992,"lng":-61.7294,"pop":9417},{"n":"Fort-de-France","d":"972","t":"P","lat":14.6492,"lng":-61.0686,"pop":75506},{"n":"Cayenne","d":"973","t":"P","lat":4.9464,"lng":-52.3319,"pop":62675},{"n":"Saint-Denis","d":"974","t":"P","lat":-20.9434,"lng":55.4444,"pop":155634},{"n":"Mamoudzou","d":"976","t":"P","lat":-12.7875,"lng":45.1964,"pop":71437},{"n":"Belley","d":"01","t":"S","lat":45.743,"lng":5.6927,"pop":9388},{"n":"Gex","d":"01","t":"S","lat":46.3515,"lng":6.0488,"pop":13627},{"n":"Nantua","d":"01","t":"S","lat":46.1486,"lng":5.6079,"pop":3416},{"n":"Château-Thierry","d":"02","t":"S","lat":49.0556,"lng":3.3784,"pop":15097},{"n":"Saint-Quentin","d":"02","t":"S","lat":49.8475,"lng":3.279,"pop":52813},{"n":"Soissons","d":"02","t":"S","lat":49.3766,"lng":3.3235,"pop":28046},{"n":"Vervins","d":"02","t":"S","lat":49.8371,"lng":3.9226,"pop":2549},{"n":"Montluçon","d":"03","t":"S","lat":46.3428,"lng":2.608,"pop":33147},{"n":"Vichy","d":"03","t":"S","lat":46.1318,"lng":3.4254,"pop":25115},{"n":"Barcelonnette","d":"04","t":"S","lat":44.3751,"lng":6.6463,"pop":2518},{"n":"Castellane","d":"04","t":"S","lat":43.8485,"lng":6.4871,"pop":1472},{"n":"Forcalquier","d":"04","t":"S","lat":43.9582,"lng":5.7842,"pop":5222},{"n":"Briançon","d":"05","t":"S","lat":44.8995,"lng":6.6536,"pop":11411},{"n":"Grasse","d":"06","t":"S","lat":43.656,"lng":6.937,"pop":50970},{"n":"Largentière","d":"07","t":"S","lat":44.5307,"lng":4.2984,"pop":1450},{"n":"Tournon-sur-Rhône","d":"07","t":"S","lat":45.0534,"lng":4.8156,"pop":11279},{"n":"Rethel","d":"08","t":"S","lat":49.5147,"lng":4.3814,"pop":7444},{"n":"Sedan","d":"08","t":"S","lat":49.6993,"lng":4.9269,"pop":16667},{"n":"Vouziers","d":"08","t":"S","lat":49.4194,"lng":4.7073,"pop":3825},{"n":"Pamiers","d":"09","t":"S","lat":43.1278,"lng":1.6168,"pop":16473},{"n":"Saint-Girons","d":"09","t":"S","lat":42.9681,"lng":1.1591,"pop":6008},{"n":"Bar-sur-Aube","d":"10","t":"S","lat":48.233,"lng":4.7166,"pop":4665},{"n":"Nogent-sur-Seine","d":"10","t":"S","lat":48.4978,"lng":3.4943,"pop":5537},{"n":"Limoux","d":"11","t":"S","lat":43.0464,"lng":2.2452,"pop":10532},{"n":"Narbonne","d":"11","t":"S","lat":43.1493,"lng":3.0337,"pop":57587},{"n":"Millau","d":"12","t":"S","lat":44.0982,"lng":3.1176,"pop":22044},{"n":"Villefranche-de-Rouergue","d":"12","t":"S","lat":44.3471,"lng":2.0296,"pop":11271},{"n":"Aix-en-Provence","d":"13","t":"S","lat":43.536,"lng":5.3879,"pop":149695},{"n":"Arles","d":"13","t":"S","lat":43.5441,"lng":4.6513,"pop":51811},{"n":"Istres","d":"13","t":"S","lat":43.5455,"lng":4.9477,"pop":44292},{"n":"Bayeux","d":"14","t":"S","lat":49.2772,"lng":-0.7016,"pop":12659},{"n":"Lisieux","d":"14","t":"S","lat":49.1478,"lng":0.2426,"pop":19645},{"n":"Vire Normandie","d":"14","t":"S","lat":48.8199,"lng":-0.87,"pop":17457},{"n":"Mauriac","d":"15","t":"S","lat":45.2209,"lng":2.3209,"pop":3449},{"n":"Saint-Flour","d":"15","t":"S","lat":45.0251,"lng":3.073,"pop":6391},{"n":"Cognac","d":"16","t":"S","lat":45.696,"lng":-0.3376,"pop":18532},{"n":"Confolens","d":"16","t":"S","lat":46.0245,"lng":0.6639,"pop":2730},{"n":"Jonzac","d":"17","t":"S","lat":45.4413,"lng":-0.4237,"pop":3602},{"n":"Rochefort","d":"17","t":"S","lat":45.9455,"lng":-0.9745,"pop":23460},{"n":"Saintes","d":"17","t":"S","lat":45.7462,"lng":-0.6456,"pop":25363},{"n":"Saint-Jean-d'Angély","d":"17","t":"S","lat":45.9432,"lng":-0.5188,"pop":6784},{"n":"Saint-Amand-Montrond","d":"18","t":"S","lat":46.7236,"lng":2.5167,"pop":9899},{"n":"Vierzon","d":"18","t":"S","lat":47.2351,"lng":2.0776,"pop":25068},{"n":"Brive-la-Gaillarde","d":"19","t":"S","lat":45.145,"lng":1.5144,"pop":47095},{"n":"Ussel","d":"19","t":"S","lat":45.5537,"lng":2.294,"pop":9187},{"n":"Beaune","d":"21","t":"S","lat":47.0272,"lng":4.8421,"pop":20352},{"n":"Montbard","d":"21","t":"S","lat":47.6587,"lng":4.3443,"pop":4639},{"n":"Dinan","d":"22","t":"S","lat":48.4471,"lng":-2.0533,"pop":14764},{"n":"Guingamp","d":"22","t":"S","lat":48.5608,"lng":-3.1533,"pop":7111},{"n":"Lannion","d":"22","t":"S","lat":48.7454,"lng":-3.4697,"pop":20315},{"n":"Aubusson","d":"23","t":"S","lat":45.9472,"lng":2.1701,"pop":3018},{"n":"Bergerac","d":"24","t":"S","lat":44.8519,"lng":0.4883,"pop":27110},{"n":"Nontron","d":"24","t":"S","lat":45.5337,"lng":0.6823,"pop":3057},{"n":"Sarlat-la-Canéda","d":"24","t":"S","lat":44.906,"lng":1.1994,"pop":8763},{"n":"Montbéliard","d":"25","t":"S","lat":47.5168,"lng":6.7834,"pop":24672},{"n":"Pontarlier","d":"25","t":"S","lat":46.9167,"lng":6.3796,"pop":18067},{"n":"Die","d":"26","t":"S","lat":44.7515,"lng":5.3878,"pop":4844},{"n":"Nyons","d":"26","t":"S","lat":44.3585,"lng":5.1243,"pop":6816},{"n":"Les Andelys","d":"27","t":"S","lat":49.2391,"lng":1.4241,"pop":7706},{"n":"Bernay","d":"27","t":"S","lat":49.0912,"lng":0.5978,"pop":9765},{"n":"Châteaudun","d":"28","t":"S","lat":48.0718,"lng":1.3207,"pop":12830},{"n":"Dreux","d":"28","t":"S","lat":48.7482,"lng":1.3578,"pop":31543},{"n":"Nogent-le-Rotrou","d":"28","t":"S","lat":48.3197,"lng":0.8071,"pop":9292},{"n":"Brest","d":"29","t":"S","lat":48.4085,"lng":-4.4996,"pop":142346},{"n":"Châteaulin","d":"29","t":"S","lat":48.2023,"lng":-4.0765,"pop":5085},{"n":"Morlaix","d":"29","t":"S","lat":48.5971,"lng":-3.8215,"pop":15194},{"n":"Sartène","d":"2A","t":"S","lat":41.5752,"lng":8.9326,"pop":3742},{"n":"Corte","d":"2B","t":"S","lat":42.2737,"lng":9.0691,"pop":7819},{"n":"Calvi","d":"2B","t":"S","lat":42.5498,"lng":8.7611,"pop":5788},{"n":"Alès","d":"30","t":"S","lat":44.125,"lng":4.0905,"pop":46125},{"n":"Le Vigan","d":"30","t":"S","lat":43.9822,"lng":3.6336,"pop":3863},{"n":"Muret","d":"31","t":"S","lat":43.4407,"lng":1.2987,"pop":26079},{"n":"Saint-Gaudens","d":"31","t":"S","lat":43.1209,"lng":0.7254,"pop":12139},{"n":"Condom","d":"32","t":"S","lat":43.9653,"lng":0.3782,"pop":6473},{"n":"Mirande","d":"32","t":"S","lat":43.52,"lng":0.4053,"pop":3457},{"n":"Blaye","d":"33","t":"S","lat":45.1311,"lng":-0.667,"pop":5066},{"n":"Langon","d":"33","t":"S","lat":44.5355,"lng":-0.2422,"pop":7674},{"n":"Lesparre-Médoc","d":"33","t":"S","lat":45.2796,"lng":-0.9235,"pop":5872},{"n":"Libourne","d":"33","t":"S","lat":44.9125,"lng":-0.2328,"pop":25036},{"n":"Arcachon","d":"33","t":"S","lat":44.6515,"lng":-1.1718,"pop":11092},{"n":"Béziers","d":"34","t":"S","lat":43.3481,"lng":3.2342,"pop":81545},{"n":"Lodève","d":"34","t":"S","lat":43.7296,"lng":3.2949,"pop":7251},{"n":"Fougères","d":"35","t":"S","lat":48.3512,"lng":-1.1953,"pop":20307},{"n":"Redon","d":"35","t":"S","lat":47.6557,"lng":-2.0787,"pop":9542},{"n":"Saint-Malo","d":"35","t":"S","lat":48.6465,"lng":-2.0066,"pop":47439},{"n":"Le Blanc","d":"36","t":"S","lat":46.6351,"lng":1.0955,"pop":6164},{"n":"La Châtre","d":"36","t":"S","lat":46.5709,"lng":1.9928,"pop":4037},{"n":"Issoudun","d":"36","t":"S","lat":46.9447,"lng":2.0077,"pop":11159},{"n":"Chinon","d":"37","t":"S","lat":47.1692,"lng":0.2433,"pop":8144},{"n":"Loches","d":"37","t":"S","lat":47.1223,"lng":0.9745,"pop":6234},{"n":"La Tour-du-Pin","d":"38","t":"S","lat":45.5743,"lng":5.4459,"pop":8111},{"n":"Vienne","d":"38","t":"S","lat":45.5221,"lng":4.8803,"pop":31778},{"n":"Dole","d":"39","t":"S","lat":47.0739,"lng":5.5024,"pop":23840},{"n":"Saint-Claude","d":"39","t":"S","lat":46.4098,"lng":5.8802,"pop":8386},{"n":"Dax","d":"40","t":"S","lat":43.7025,"lng":-1.0637,"pop":22109},{"n":"Vendôme","d":"41","t":"S","lat":47.7995,"lng":1.0646,"pop":15758},{"n":"Romorantin-Lanthenay","d":"41","t":"S","lat":47.3725,"lng":1.7368,"pop":18373},{"n":"Montbrison","d":"42","t":"S","lat":45.6016,"lng":4.0719,"pop":16123},{"n":"Roanne","d":"42","t":"S","lat":46.0443,"lng":4.0797,"pop":35409},{"n":"Brioude","d":"43","t":"S","lat":45.2968,"lng":3.3847,"pop":6527},{"n":"Yssingeaux","d":"43","t":"S","lat":45.1342,"lng":4.1246,"pop":7415},{"n":"Saint-Nazaire","d":"44","t":"S","lat":47.2768,"lng":-2.2392,"pop":74568},{"n":"Châteaubriant","d":"44","t":"S","lat":47.7199,"lng":-1.3912,"pop":12260},{"n":"Montargis","d":"45","t":"S","lat":47.9998,"lng":2.7388,"pop":14825},{"n":"Pithiviers","d":"45","t":"S","lat":48.1805,"lng":2.2501,"pop":8856},{"n":"Figeac","d":"46","t":"S","lat":44.6067,"lng":2.0231,"pop":9793},{"n":"Gourdon","d":"46","t":"S","lat":44.7382,"lng":1.3714,"pop":4206},{"n":"Marmande","d":"47","t":"S","lat":44.5014,"lng":0.1689,"pop":17328},{"n":"Villeneuve-sur-Lot","d":"47","t":"S","lat":44.4183,"lng":0.7484,"pop":22350},{"n":"Nérac","d":"47","t":"S","lat":44.1339,"lng":0.347,"pop":6992},{"n":"Florac Trois Rivières","d":"48","t":"S","lat":44.3189,"lng":3.6268,"pop":2100},{"n":"Cholet","d":"49","t":"S","lat":47.0358,"lng":-0.875,"pop":54404},{"n":"Saumur","d":"49","t":"S","lat":47.2645,"lng":-0.0837,"pop":26241},{"n":"Segré-en-Anjou Bleu","d":"49","t":"S","lat":47.7111,"lng":-0.854,"pop":17667},{"n":"Avranches","d":"50","t":"S","lat":48.6759,"lng":-1.3452,"pop":10143},{"n":"Cherbourg-en-Cotentin","d":"50","t":"S","lat":49.6277,"lng":-1.6356,"pop":78258},{"n":"Coutances","d":"50","t":"S","lat":49.0552,"lng":-1.4451,"pop":8321},{"n":"Épernay","d":"51","t":"S","lat":49.0391,"lng":3.9282,"pop":22174},{"n":"Reims","d":"51","t":"S","lat":49.2535,"lng":4.0551,"pop":177674},{"n":"Vitry-le-François","d":"51","t":"S","lat":48.7292,"lng":4.5947,"pop":10996},{"n":"Langres","d":"52","t":"S","lat":47.8597,"lng":5.3364,"pop":7421},{"n":"Saint-Dizier","d":"52","t":"S","lat":48.6319,"lng":4.9399,"pop":22858},{"n":"Château-Gontier-sur-Mayenne","d":"53","t":"S","lat":47.821,"lng":-0.701,"pop":16584},{"n":"Mayenne","d":"53","t":"S","lat":48.3066,"lng":-0.614,"pop":12883},{"n":"Val de Briey","d":"54","t":"S","lat":49.2663,"lng":5.9546,"pop":8130},{"n":"Lunéville","d":"54","t":"S","lat":48.5963,"lng":6.5101,"pop":18262},{"n":"Toul","d":"54","t":"S","lat":48.6794,"lng":5.898,"pop":15768},{"n":"Commercy","d":"55","t":"S","lat":48.749,"lng":5.5658,"pop":5350},{"n":"Verdun","d":"55","t":"S","lat":49.144,"lng":5.3609,"pop":16890},{"n":"Lorient","d":"56","t":"S","lat":47.7494,"lng":-3.3799,"pop":58329},{"n":"Pontivy","d":"56","t":"S","lat":48.0663,"lng":-2.9697,"pop":14640},{"n":"Forbach","d":"57","t":"S","lat":49.1916,"lng":6.8985,"pop":20493},{"n":"Sarrebourg","d":"57","t":"S","lat":48.7329,"lng":7.0476,"pop":12170},{"n":"Sarreguemines","d":"57","t":"S","lat":49.106,"lng":7.0709,"pop":20143},{"n":"Thionville","d":"57","t":"S","lat":49.3718,"lng":6.1443,"pop":42658},{"n":"Château-Chinon (Ville)","d":"58","t":"S","lat":47.066,"lng":3.9261,"pop":1770},{"n":"Clamecy","d":"58","t":"S","lat":47.4588,"lng":3.5188,"pop":3544},{"n":"Cosne-Cours-sur-Loire","d":"58","t":"S","lat":47.414,"lng":2.9419,"pop":9733},{"n":"Avesnes-sur-Helpe","d":"59","t":"S","lat":50.1224,"lng":3.9269,"pop":4012},{"n":"Cambrai","d":"59","t":"S","lat":50.1722,"lng":3.2413,"pop":31134},{"n":"Douai","d":"59","t":"S","lat":50.3785,"lng":3.1004,"pop":40250},{"n":"Dunkerque","d":"59","t":"S","lat":51.0183,"lng":2.3431,"pop":86263},{"n":"Valenciennes","d":"59","t":"S","lat":50.362,"lng":3.5142,"pop":43468},{"n":"Clermont","d":"60","t":"S","lat":49.3782,"lng":2.4099,"pop":10564},{"n":"Compiègne","d":"60","t":"S","lat":49.4006,"lng":2.8547,"pop":40761},{"n":"Senlis","d":"60","t":"S","lat":49.2156,"lng":2.5912,"pop":15157},{"n":"Argentan","d":"61","t":"S","lat":48.7263,"lng":-0.013,"pop":13527},{"n":"Mortagne-au-Perche","d":"61","t":"S","lat":48.5189,"lng":0.5642,"pop":3898},{"n":"Béthune","d":"62","t":"S","lat":50.5299,"lng":2.6438,"pop":25224},{"n":"Boulogne-sur-Mer","d":"62","t":"S","lat":50.7303,"lng":1.6062,"pop":40539},{"n":"Montreuil-sur-Mer","d":"62","t":"S","lat":50.4654,"lng":1.777,"pop":1912},{"n":"Saint-Omer","d":"62","t":"S","lat":50.7673,"lng":2.2648,"pop":14382},{"n":"Calais","d":"62","t":"S","lat":50.9523,"lng":1.869,"pop":67571},{"n":"Lens","d":"62","t":"S","lat":50.4395,"lng":2.8191,"pop":32920},{"n":"Ambert","d":"63","t":"S","lat":45.5516,"lng":3.7556,"pop":6517},{"n":"Issoire","d":"63","t":"S","lat":45.5442,"lng":3.2444,"pop":15115},{"n":"Riom","d":"63","t":"S","lat":45.8937,"lng":3.1274,"pop":18820},{"n":"Thiers","d":"63","t":"S","lat":45.8653,"lng":3.538,"pop":11637},{"n":"Bayonne","d":"64","t":"S","lat":43.4844,"lng":-1.4611,"pop":54306},{"n":"Oloron-Sainte-Marie","d":"64","t":"S","lat":43.1679,"lng":-0.5954,"pop":10684},{"n":"Argelès-Gazost","d":"65","t":"S","lat":43.0071,"lng":-0.0966,"pop":2761},{"n":"Bagnères-de-Bigorre","d":"65","t":"S","lat":42.9686,"lng":0.1298,"pop":7114},{"n":"Céret","d":"66","t":"S","lat":42.473,"lng":2.7565,"pop":7521},{"n":"Prades","d":"66","t":"S","lat":42.6107,"lng":2.4276,"pop":6148},{"n":"Haguenau","d":"67","t":"S","lat":48.8388,"lng":7.8213,"pop":36391},{"n":"Molsheim","d":"67","t":"S","lat":48.5456,"lng":7.4988,"pop":9318},{"n":"Saverne","d":"67","t":"S","lat":48.7439,"lng":7.3537,"pop":11460},{"n":"Sélestat","d":"67","t":"S","lat":48.2507,"lng":7.4588,"pop":19589},{"n":"Altkirch","d":"68","t":"S","lat":47.6206,"lng":7.2445,"pop":5687},{"n":"Mulhouse","d":"68","t":"S","lat":47.7526,"lng":7.3255,"pop":104978},{"n":"Thann","d":"68","t":"S","lat":47.8163,"lng":7.0867,"pop":7762},{"n":"Villefranche-sur-Saône","d":"69","t":"S","lat":45.9837,"lng":4.726,"pop":36172},{"n":"Lure","d":"70","t":"S","lat":47.6817,"lng":6.4933,"pop":7877},{"n":"Autun","d":"71","t":"S","lat":46.9386,"lng":4.3038,"pop":13172},{"n":"Chalon-sur-Saône","d":"71","t":"S","lat":46.7896,"lng":4.8509,"pop":45102},{"n":"Charolles","d":"71","t":"S","lat":46.4508,"lng":4.2736,"pop":2772},{"n":"Louhans-Châteaurenaud","d":"71","t":"S","lat":46.6344,"lng":5.2424,"pop":6446},{"n":"La Flèche","d":"72","t":"S","lat":47.6908,"lng":-0.0605,"pop":14947},{"n":"Mamers","d":"72","t":"S","lat":48.3554,"lng":0.3707,"pop":4996},{"n":"Albertville","d":"73","t":"S","lat":45.6647,"lng":6.41,"pop":19978},{"n":"Saint-Jean-de-Maurienne","d":"73","t":"S","lat":45.2731,"lng":6.3465,"pop":7524},{"n":"Bonneville","d":"74","t":"S","lat":46.0786,"lng":6.404,"pop":13335},{"n":"Saint-Julien-en-Genevois","d":"74","t":"S","lat":46.1375,"lng":6.0877,"pop":16222},{"n":"Thonon-les-Bains","d":"74","t":"S","lat":46.3745,"lng":6.4776,"pop":37928},{"n":"Dieppe","d":"76","t":"S","lat":49.9199,"lng":1.0838,"pop":28496},{"n":"Le Havre","d":"76","t":"S","lat":49.4958,"lng":0.1312,"pop":166687},{"n":"Meaux","d":"77","t":"S","lat":48.9573,"lng":2.9035,"pop":56905},{"n":"Provins","d":"77","t":"S","lat":48.5629,"lng":3.2845,"pop":11632},{"n":"Fontainebleau","d":"77","t":"S","lat":48.4236,"lng":2.6817,"pop":15583},{"n":"Torcy","d":"77","t":"S","lat":48.8534,"lng":2.6476,"pop":22810},{"n":"Mantes-la-Jolie","d":"78","t":"S","lat":48.9961,"lng":1.6918,"pop":43526},{"n":"Rambouillet","d":"78","t":"S","lat":48.6538,"lng":1.8339,"pop":27724},{"n":"Saint-Germain-en-Laye","d":"78","t":"S","lat":48.931,"lng":2.1052,"pop":45931},{"n":"Bressuire","d":"79","t":"S","lat":46.8654,"lng":-0.4733,"pop":19970},{"n":"Parthenay","d":"79","t":"S","lat":46.6458,"lng":-0.235,"pop":10140},{"n":"Abbeville","d":"80","t":"S","lat":50.1101,"lng":1.8319,"pop":22395},{"n":"Montdidier","d":"80","t":"S","lat":49.6475,"lng":2.5662,"pop":5935},{"n":"Péronne","d":"80","t":"S","lat":49.9262,"lng":2.926,"pop":7090},{"n":"Castres","d":"81","t":"S","lat":43.6132,"lng":2.2448,"pop":42505},{"n":"Castelsarrasin","d":"82","t":"S","lat":44.0536,"lng":1.1211,"pop":14343},{"n":"Draguignan","d":"83","t":"S","lat":43.5346,"lng":6.4651,"pop":40826},{"n":"Brignoles","d":"83","t":"S","lat":43.3878,"lng":6.0759,"pop":17850},{"n":"Apt","d":"84","t":"S","lat":43.8815,"lng":5.3814,"pop":10143},{"n":"Carpentras","d":"84","t":"S","lat":44.0629,"lng":5.0584,"pop":31619},{"n":"Fontenay-le-Comte","d":"85","t":"S","lat":46.4587,"lng":-0.7887,"pop":14059},{"n":"Les Sables-d'Olonne","d":"85","t":"S","lat":46.5264,"lng":-1.7611,"pop":49603},{"n":"Châtellerault","d":"86","t":"S","lat":46.8147,"lng":0.5583,"pop":31003},{"n":"Montmorillon","d":"86","t":"S","lat":46.4291,"lng":0.8939,"pop":5821},{"n":"Bellac","d":"87","t":"S","lat":46.1013,"lng":1.0325,"pop":3537},{"n":"Rochechouart","d":"87","t":"S","lat":45.8288,"lng":0.8476,"pop":3603},{"n":"Neufchâteau","d":"88","t":"S","lat":48.3568,"lng":5.7026,"pop":6732},{"n":"Saint-Dié-des-Vosges","d":"88","t":"S","lat":48.2973,"lng":6.9386,"pop":19251},{"n":"Avallon","d":"89","t":"S","lat":47.4808,"lng":3.9197,"pop":6305},{"n":"Sens","d":"89","t":"S","lat":48.1949,"lng":3.3039,"pop":27106},{"n":"Étampes","d":"91","t":"S","lat":48.4227,"lng":2.1524,"pop":26857},{"n":"Palaiseau","d":"91","t":"S","lat":48.7155,"lng":2.2293,"pop":37471},{"n":"Antony","d":"92","t":"S","lat":48.7507,"lng":2.2976,"pop":64263},{"n":"Boulogne-Billancourt","d":"92","t":"S","lat":48.8375,"lng":2.2429,"pop":119019},{"n":"Le Raincy","d":"93","t":"S","lat":48.8959,"lng":2.5196,"pop":14735},{"n":"Saint-Denis","d":"93","t":"S","lat":48.9378,"lng":2.3657,"pop":149077},{"n":"Nogent-sur-Marne","d":"94","t":"S","lat":48.837,"lng":2.4811,"pop":32455},{"n":"L'Haÿ-les-Roses","d":"94","t":"S","lat":48.7777,"lng":2.3416,"pop":31188},{"n":"Argenteuil","d":"95","t":"S","lat":48.9501,"lng":2.2478,"pop":106130},{"n":"Sarcelles","d":"95","t":"S","lat":48.9925,"lng":2.3858,"pop":59173},{"n":"Pointe-à-Pitre","d":"971","t":"S","lat":16.2351,"lng":-61.5379,"pop":15040},{"n":"La Trinité","d":"972","t":"S","lat":14.7518,"lng":-60.9469,"pop":11454},{"n":"Le Marin","d":"972","t":"S","lat":14.4822,"lng":-60.8589,"pop":8486},{"n":"Saint-Pierre","d":"972","t":"S","lat":14.7717,"lng":-61.1735,"pop":3961},{"n":"Saint-Laurent-du-Maroni","d":"973","t":"S","lat":4.9478,"lng":-54.0105,"pop":54429},{"n":"Saint-Georges","d":"973","t":"S","lat":3.8078,"lng":-52.075,"pop":4915},{"n":"Saint-Pierre","d":"974","t":"S","lat":-21.309,"lng":55.5044,"pop":85038},{"n":"Saint-Benoît","d":"974","t":"S","lat":-21.0887,"lng":55.6313,"pop":38604},{"n":"Saint-Paul","d":"974","t":"S","lat":-21.0366,"lng":55.3402,"pop":108088}];
+
+const DOM = {"971":"Guadeloupe","972":"Martinique","973":"Guyane","974":"La Réunion","976":"Mayotte"};
+const fmt = n => n==null ? "—" : n.toLocaleString('fr-FR');
+
+/* ================= CARTE ================= */
+const map = L.map('map',{scrollWheelZoom:false}).setView([46.6,2.4],6);
+map.on('click',()=>{}); // no-op
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  maxZoom:14, attribution:'© OpenStreetMap'
+}).addTo(map);
+
+const layer = L.layerGroup().addTo(map);
+function markerFor(p){
+  const isP = p.t==='P';
+  const m = L.circleMarker([p.lat,p.lng],{
+    radius: isP?7:4.5,
+    color:'#fff', weight:1,
+    fillColor: isP ? getComputedStyle(document.documentElement).getPropertyValue('--pref').trim()
+                   : getComputedStyle(document.documentElement).getPropertyValue('--sous').trim(),
+    fillOpacity:.9
+  });
+  const dep = DEPTS[p.d] ? `${DEPTS[p.d].nom} (${p.d})` : p.d;
+  m.bindPopup(
+    `<div class="pp-t">${p.n}</div>`+
+    `<div class="pp-m">${isP?'Préfecture':'Sous-préfecture'} — ${dep}</div>`+
+    `<div class="pp-m">Population : ${fmt(p.pop)} hab.</div>`
+  );
+  m._pt = p.t; m._txt = (p.n+' '+dep).toLowerCase();
+  return m;
+}
+const MARKERS = POINTS.map(markerFor);
+
+function applyFilter(){
+  const f = document.getElementById('filt').value;
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  layer.clearLayers();
+  let n=0;
+  for(const m of MARKERS){
+    if(f!=='all' && m._pt!==f) continue;
+    if(q && !m._txt.includes(q)) continue;
+    layer.addLayer(m); n++;
+  }
+}
+document.getElementById('filt').addEventListener('change',applyFilter);
+document.getElementById('q').addEventListener('input',applyFilter);
+applyFilter();
+
+// métropole fit
+const metro = POINTS.filter(p=>!DOM[p.d]);
+map.fitBounds(L.latLngBounds(metro.map(p=>[p.lat,p.lng])).pad(0.05));
+
+// DOM quick jump
+const domEl = document.getElementById('dom');
+domEl.innerHTML = '<span style="color:var(--muted);font-size:.75rem;align-self:center">Sauter vers :</span>';
+Object.entries(DOM).forEach(([code,nom])=>{
+  const pref = POINTS.find(p=>p.d===code && p.t==='P');
+  const b=document.createElement('button');
+  b.textContent=nom;
+  b.onclick=()=>map.flyTo([pref.lat,pref.lng],9);
+  domEl.appendChild(b);
+});
+const bMetro=document.createElement('button');
+bMetro.textContent='↺ Métropole';
+bMetro.onclick=()=>map.flyToBounds(L.latLngBounds(metro.map(p=>[p.lat,p.lng])).pad(0.05));
+domEl.appendChild(bMetro);
+
+/* ================= POPULATION ================= */
+const rows = Object.entries(DEPTS).map(([code,d])=>({
+  code, nom:d.nom, pop:d.pop,
+  pref: POINTS.filter(p=>p.d===code && p.t==='P').length,
+  sous: POINTS.filter(p=>p.d===code && p.t==='S').length
+}));
+const maxPop = Math.max(...rows.map(r=>r.pop));
+const total = rows.reduce((a,r)=>a+r.pop,0);
+const most = rows.reduce((a,r)=>r.pop>a.pop?r:a);
+const least = rows.reduce((a,r)=>r.pop<a.pop?r:a);
+document.getElementById('s-total').textContent = fmt(total);
+document.getElementById('s-count').textContent = rows.length;
+document.getElementById('s-max').textContent = `${most.nom} · ${fmt(most.pop)}`;
+document.getElementById('s-min').textContent = `${least.nom} · ${fmt(least.pop)}`;
+
+let sortK='pop', sortDir=-1;
+const tbody = document.querySelector('#tbl tbody');
+function renderTable(){
+  const sorted = [...rows].sort((a,b)=>{
+    let x=a[sortK], y=b[sortK];
+    if(sortK==='code'){ x=a.code.replace('2A','20.1').replace('2B','20.2'); y=b.code.replace('2A','20.1').replace('2B','20.2'); x=parseFloat(x);y=parseFloat(y); }
+    if(typeof x==='string'){ return sortDir*x.localeCompare(y,'fr'); }
+    return sortDir*(x-y);
+  });
+  tbody.innerHTML = sorted.map(r=>`
+    <tr>
+      <td>${r.code}</td>
+      <td>${r.nom}</td>
+      <td class="num">${fmt(r.pop)}</td>
+      <td class="num">${r.pref}</td>
+      <td class="num">${r.sous}</td>
+      <td class="barcell"><i style="width:${(r.pop/maxPop*100).toFixed(1)}px"></i></td>
+    </tr>`).join('');
+}
+document.querySelectorAll('#tbl th').forEach(th=>{
+  th.addEventListener('click',()=>{
+    const k=th.dataset.k;
+    if(k===sortK){ sortDir*=-1; } else { sortK=k; sortDir = (k==='nom'||k==='code')?1:-1; }
+    document.querySelectorAll('#tbl th').forEach(x=>x.removeAttribute('aria-sort'));
+    th.setAttribute('aria-sort', sortDir===1?'ascending':'descending');
+    renderTable();
+  });
+});
+renderTable();
+
+/* ================= ONGLETS ================= */
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+    t.classList.add('on');
+    const p=t.dataset.p;
+    document.querySelectorAll('.panel').forEach(pl=>pl.hidden = pl.dataset.p!==p);
+    if(p==='map') setTimeout(()=>map.invalidateSize(),40);
+  });
+});
+</script>
+</body>
+</html>
