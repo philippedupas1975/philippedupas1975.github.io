@@ -1,0 +1,25 @@
+# Ce dépôt est publié sur GitHub Pages : tout ce qui est suivi devient public.
+# On n'y garde que les fichiers du site (index.html, *.html de démo, README.md, assets).
+
+# Notes internes / contexte projet — jamais en ligne
+*.md
+!README.md
+CONTEXT_*.md
+Discussion_*.md
+PASMD_*.md
+
+# Prépa entretiens, brouillons perso — ne doivent jamais atterrir ici
+Prepa_*
+prepa-*
+preparation-*
+*_PRIVE.*
+*_BROUILLON.*
+
+# Pas encore prêt à publier — retirer cette ligne le jour où on le met en ligne
+cv-interactif.html
+
+# Config outillage local
+.claude/
+.vscode/
+.DS_Store
+Thumbs.db
