@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Générateur Fiche IK</title>
+<style>
+  :root{
+    --bleu:#1d4e6b;
+    --bleu-clair:#e8f1f5;
+    --gris:#5a6672;
+    --gris-clair:#f4f6f7;
+    --bordure:#d8dee2;
+    --ok:#2e7d4f;
+    --fond:#ffffff;
+  }
+  *{box-sizing:border-box;}
+  body{
+    font-family:'Segoe UI',Calibri,Arial,sans-serif;
+    background:var(--gris-clair);
+    color:#222;
+    margin:0;
+    padding:24px;
+    line-height:1.4;
+  }
+  .wrap{max-width:1150px;margin:0 auto;}
+  h1{color:var(--bleu);font-size:1.5rem;margin:0 0 4px;}
+  .sub{color:var(--gris);font-size:.9rem;margin:0 0 20px;}
+  .badge{
+    display:inline-block;background:var(--bleu-clair);color:var(--bleu);
+    font-size:.72rem;font-weight:600;padding:3px 9px;border-radius:20px;
+    margin-bottom:14px;letter-spacing:.02em;
+  }
+  .card{
+    background:var(--fond);border:1px solid var(--bordure);border-radius:10px;
+    padding:20px 22px;margin-bottom:18px;
+  }
+  .card h2{font-size:1.05rem;color:var(--bleu);margin:0 0 14px;border-bottom:1px solid var(--bordure);padding-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .card h2 small{font-size:.72rem;color:var(--gris);font-weight:400;text-transform:none;letter-spacing:0;}
+
+  /* Cartes repliables (réglages ponctuels : Entreprise, Véhicules, Barème) */
+  details.card{padding:0;}
+  details.card summary{
+    list-style:none;cursor:pointer;padding:16px 22px;
+    font-size:1.05rem;color:var(--bleu);font-weight:600;
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  }
+  details.card summary::-webkit-details-marker{display:none;}
+  details.card summary::before{content:"▸";font-size:.8rem;color:var(--gris);transition:transform .15s;}
+  details.card[open] summary::before{transform:rotate(90deg);}
+  details.card summary .resume-repli{font-size:.78rem;color:var(--gris);font-weight:400;}
+  details.card .contenu-repli{padding:0 22px 20px;border-top:1px solid var(--bordure);}
+  details.card .contenu-repli{padding-top:16px;}
+  .row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;}
+  .field{display:flex;flex-direction:column;gap:4px;min-width:120px;}
+  .field label{font-size:.78rem;color:var(--gris);font-weight:600;}
+  input,select{
+    padding:8px 10px;border:1px solid var(--bordure);border-radius:6px;font-size:.92rem;
+    font-family:inherit;
+  }
+  input[type=text],input[type=date]{min-width:150px;}
+  input[type=number]{width:100px;}
+  button{
+    background:var(--bleu);color:#fff;border:none;border-radius:6px;
+    padding:9px 16px;font-size:.9rem;cursor:pointer;font-weight:600;
+  }
+  button:hover{background:#153c52;}
+  button.secondaire{background:#fff;color:var(--bleu);border:1px solid var(--bleu);}
+  button.secondaire:hover{background:var(--bleu-clair);}
+  button.danger{background:#fff;color:#b23b3b;border:1px solid #e3b3b3;padding:4px 9px;font-weight:400;font-size:.8rem;}
+  button.danger:hover{background:#fbeaea;}
+  button.mini{padding:4px 9px;font-size:.78rem;font-weight:400;}
+  table{width:100%;border-collapse:collapse;font-size:.88rem;}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--bordure);text-align:left;}
+  th{color:var(--gris);font-size:.76rem;text-transform:uppercase;letter-spacing:.03em;}
+  tr:hover td{background:var(--bleu-clair);}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;}
+  td input[type=number]{width:80px;padding:4px 6px;font-size:.82rem;}
+  .total-row td{font-weight:700;border-top:2px solid var(--bleu);border-bottom:none;}
+  .empty{color:var(--gris);font-style:italic;padding:14px 0;}
+  .vigilance{
+    background:#fff7ec;border:1px solid #f0d9ab;border-radius:8px;
+    padding:12px 14px;font-size:.85rem;color:#7a5a12;margin-top:10px;
+  }
+  .alerte-stockage{
+    display:none;background:#fdecea;border:1px solid #e3b3b3;border-radius:8px;
+    padding:10px 14px;font-size:.85rem;color:#8a2b2b;margin-bottom:18px;
+  }
+  .alerte-seuil{
+    background:#fff7ec;border:1px solid #f0d9ab;border-radius:8px;
+    padding:9px 14px;font-size:.82rem;color:#7a5a12;margin-bottom:14px;
+  }
+  .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .foot-note{font-size:.76rem;color:var(--gris);margin-top:24px;text-align:center;}
+  .annee-bloc{border:1px solid var(--bordure);border-radius:8px;padding:12px 14px;margin-bottom:12px;}
+  .annee-bloc summary{cursor:pointer;font-weight:600;color:var(--bleu);display:flex;align-items:center;gap:8px;}
+  .annee-bloc summary .n{margin-left:auto;font-weight:400;color:var(--gris);font-size:.78rem;}
+  .annee-bloc table{margin-top:10px;}
+  .note-source{font-size:.72rem;color:var(--gris);margin-top:8px;}
+
+  /* Filtres période (années / mois) — menus déroulants à cases à cocher */
+  .filtres-periode{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;}
+  .menu-deroulant{position:relative;}
+  .menu-deroulant .panneau-menu{
+    display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:20;
+    background:var(--fond);border:1px solid var(--bordure);border-radius:8px;
+    box-shadow:0 6px 20px rgba(0,0,0,.14);padding:12px;min-width:220px;
+  }
+  .menu-deroulant.ouvert .panneau-menu{display:block;}
+  .menu-actions{display:flex;gap:12px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--bordure);}
+  button.lien{background:none;border:none;color:var(--bleu);font-size:.76rem;font-weight:600;padding:0;cursor:pointer;}
+  button.lien:hover{background:none;text-decoration:underline;}
+  .cases-grille{display:grid;grid-template-columns:repeat(2,1fr);gap:5px 16px;max-height:220px;overflow-y:auto;}
+  .cases-grille label{display:flex;align-items:center;gap:6px;font-size:.85rem;font-weight:400;cursor:pointer;white-space:nowrap;}
+  .cases-grille input[type=checkbox]{width:auto;}
+
+  /* Aperçu fiche imprimable */
+  #fiche{display:none;}
+  #fiche .entete{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--bleu);padding-bottom:14px;margin-bottom:18px;}
+  #fiche h1{font-size:1.3rem;margin:0;}
+  #fiche .entete .droite{text-align:right;font-size:.85rem;color:var(--gris);}
+  #fiche .identite{margin-bottom:10px;font-size:.9rem;display:flex;gap:30px;}
+  #fiche h2{font-size:1rem;color:var(--bleu);margin:22px 0 8px;}
+  #fiche h3{font-size:.92rem;color:#1a1a1a;margin:16px 0 6px;break-after:avoid;}
+  #fiche .barreme-ref{font-size:.76rem;color:var(--gris);margin-top:4px;}
+  #fiche table{break-inside:auto;}
+  #fiche tr{break-inside:avoid;}
+  #fiche thead{display:table-header-group;}
+  #fiche .signature{margin-top:50px;font-size:.88rem;display:flex;justify-content:space-between;align-items:flex-end;break-inside:avoid;}
+  #fiche .ligne-signature{border-bottom:1px solid #999;min-width:220px;padding-bottom:34px;}
+
+  @media print{
+    /* margin:0 sur @page supprime l'en-tête/pied de page du navigateur (URL, date, titre) —
+       la marge visuelle est recréée par le padding sur #fiche à la place. */
+    @page{margin:0;}
+    body{background:#fff;padding:0;}
+    .no-print{display:none !important;}
+    #fiche{display:block !important;padding:15mm;}
+    .card{border:none;padding:0;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="no-print">
+    <span class="badge">100 % local — rien n'est envoyé sur Internet</span>
+    <div class="alerte-stockage" id="alerteStockage">⚠️ La sauvegarde locale de ce navigateur est bloquée : les données saisies ne seront conservées que le temps de cette page (perdues à la fermeture/rechargement). Pense à utiliser « Sauvegarder (JSON) » régulièrement pour ne rien perdre.</div>
+    <h1>Générateur de fiche d'indemnités kilométriques</h1>
+    <p class="sub">toutes les données restent dans ce navigateur (localStorage)</p>
+
+    <p class="foot-note" style="margin-top:0;margin-bottom:16px;text-align:left;">Réglages ponctuels — à ouvrir seulement pour créer/corriger, pas besoin d'y toucher au quotidien :</p>
+
+    <!-- Identité entreprise -->
+    <details class="card">
+      <summary>Entreprise <span class="resume-repli" id="resumeEntreprise"></span></summary>
+      <div class="contenu-repli">
+        <p class="note-source" style="margin-top:0;">Affichée en en-tête de la fiche imprimable, transmise à l'expert-comptable.</p>
+        <div class="row">
+          <div class="field" style="flex:1;">
+            <label>Nom / raison sociale</label>
+            <input type="text" id="idEntreprise" placeholder="Ex : Ma Société — SASU" style="width:100%;">
+          </div>
+          <div class="field">
+            <label>SIREN</label>
+            <input type="text" id="idSiren" placeholder="Ex : 123 456 789">
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- Véhicules -->
+    <details class="card">
+      <summary>Véhicules <span class="resume-repli" id="resumeVehicules"></span></summary>
+      <div class="contenu-repli">
+        <table id="tableVehicules">
+          <thead><tr><th>Nom</th><th>Véhicule</th><th>Immat.</th><th>CV</th><th>Élec.</th><th></th></tr></thead>
+          <tbody id="corpsVehicules"></tbody>
+        </table>
+        <div class="row" style="margin-top:14px;">
+          <div class="field">
+            <label>Nom / société</label>
+            <input type="text" id="nvNom" placeholder="Ex : Ma Société — SASU">
+          </div>
+          <div class="field">
+            <label>Véhicule</label>
+            <input type="text" id="nvVehicule" placeholder="Renault Clio">
+          </div>
+          <div class="field">
+            <label>Immatriculation</label>
+            <input type="text" id="nvImmat" placeholder="AA-123-BB">
+          </div>
+          <div class="field">
+            <label>Puissance fiscale</label>
+            <select id="nvCV">
+              <option value="3">3 CV et moins</option>
+              <option value="4">4 CV</option>
+              <option value="5" selected>5 CV</option>
+              <option value="6">6 CV</option>
+              <option value="7">7 CV et plus</option>
+            </select>
+          </div>
+          <div class="field">
+            <label style="flex-direction:row;align-items:center;display:flex;gap:6px;font-weight:400;">
+              <input type="checkbox" id="nvElec" style="width:auto;"> Électrique (+20%)
+            </label>
+          </div>
+          <div class="field">
+            <button id="btnVehicule" onclick="ajouterOuModifierVehicule()">+ Ajouter le véhicule</button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- Barème par année -->
+    <details class="card">
+      <summary>Barème kilométrique — par année <span class="resume-repli" id="resumeBaremes"></span></summary>
+      <div class="contenu-repli">
+        <div id="blocsBaremes"></div>
+        <div class="actions" style="margin-top:0;">
+          <button class="secondaire" onclick="ajouterAnnee()">+ Ajouter une année</button>
+          <button class="secondaire" onclick="window.open('https://www.economie.gouv.fr/particuliers/gerer-mon-impot-sur-le-revenu/impot-sur-le-revenu-tout-savoir-sur-le-bareme-des-frais', '_blank')">🔗 Vérifier le barème en ligne (economie.gouv.fr)</button>
+        </div>
+        <p class="note-source">2022 à 2026 : barème identique (arrêté du 27/03/2023, reconduit sans revalorisation depuis) — source administration fiscale (impots.gouv.fr / BOFiP). Pour une année antérieure à 2022, vérifie et corrige les valeurs avant de t'en servir. Le bouton ci-dessus ouvre la page officielle pour comparaison manuelle — aucune valeur n'est jamais récupérée automatiquement.</p>
+      </div>
+    </details>
+
+    <p class="foot-note" style="margin-top:26px;margin-bottom:10px;text-align:left;font-weight:600;color:var(--bleu);">Usage quotidien :</p>
+
+    <!-- Saisie déplacement -->
+    <div class="card">
+      <h2>1. Ajouter un déplacement</h2>
+      <div class="row">
+        <div class="field">
+          <label>Véhicule</label>
+          <select id="fVehicule"></select>
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="fDate">
+        </div>
+        <div class="field">
+          <label>Sens</label>
+          <select id="fSens">
+            <option value="AR" selected>Aller-retour</option>
+            <option value="A">Aller</option>
+            <option value="R">Retour</option>
+          </select>
+        </div>
+        <div class="field" style="flex:1;">
+          <label>Point de départ <small style="font-weight:400;">(optionnel)</small></label>
+          <input type="text" id="fDepart" list="listeLieux" placeholder="Ex : Paris" style="width:100%;" oninput="tenterAutoRemplissage()">
+        </div>
+        <div class="field" style="flex:1;">
+          <label>Point d'arrivée <small style="font-weight:400;">(optionnel)</small></label>
+          <input type="text" id="fArrivee" list="listeLieux" placeholder="Ex : Lyon" style="width:100%;" oninput="tenterAutoRemplissage()">
+        </div>
+        <datalist id="listeLieux"></datalist>
+        <div class="field">
+          <button type="button" class="secondaire" onclick="ouvrirGoogleMaps()">🗺️ Estimer sur Google Maps</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <div class="field" style="flex:1;">
+          <label>Trajet / motif</label>
+          <input type="text" id="fMotif" placeholder="Ex : Paris → Lyon" style="width:100%;" onblur="formaterMotifRapide()">
+        </div>
+        <div class="field">
+          <label>Km parcourus</label>
+          <input type="number" id="fKm" min="0" step="1">
+          <small id="indiceKmConnu" style="color:var(--ok);display:none;"></small>
+        </div>
+        <div class="field" style="flex:1;">
+          <label>Référence / justificatif <small style="font-weight:400;">(optionnel)</small></label>
+          <input type="text" id="fReference" placeholder="Ex : Mission SNCF-2026-014" style="width:100%;">
+        </div>
+        <div class="field">
+          <button onclick="ajouterTrajet()">+ Ajouter</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filtres période -->
+    <div class="filtres-periode">
+      <div class="menu-deroulant" id="ddAnnees">
+        <button type="button" class="secondaire" onclick="toggleMenuDeroulant('ddAnnees')">📅 Années : <span id="resumeAnnees"></span> ▾</button>
+        <div class="panneau-menu">
+          <div class="menu-actions">
+            <button type="button" class="lien" onclick="basculerToutAnnees(true)">Tout cocher</button>
+            <button type="button" class="lien" onclick="basculerToutAnnees(false)">Tout décocher</button>
+          </div>
+          <div id="casesAnnees" class="cases-grille" style="grid-template-columns:1fr;"></div>
+        </div>
+      </div>
+      <div class="menu-deroulant" id="ddMois">
+        <button type="button" class="secondaire" onclick="toggleMenuDeroulant('ddMois')">🗓️ Mois : <span id="resumeMois"></span> ▾</button>
+        <div class="panneau-menu">
+          <div class="menu-actions">
+            <button type="button" class="lien" onclick="basculerToutMois(true)">Tout cocher</button>
+            <button type="button" class="lien" onclick="basculerToutMois(false)">Tout décocher</button>
+          </div>
+          <div id="casesMois" class="cases-grille"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Liste des déplacements -->
+    <div class="card">
+      <h2>2. Déplacements enregistrés</h2>
+      <div id="alertesSeuil"></div>
+      <table id="tableTrajets">
+        <thead>
+          <tr><th>Date</th><th>Véhicule</th><th>Sens</th><th>Trajet / motif</th><th>Réf.</th><th class="num">Km</th><th class="num">Km cumulés (véhicule)</th><th class="no-print"></th></tr>
+        </thead>
+        <tbody id="corpsTrajets"></tbody>
+      </table>
+      <div id="videTrajets" class="empty" style="display:none;">Aucun déplacement pour cette sélection (années/mois cochés ci-dessus).</div>
+    </div>
+
+    <!-- Récap mensuel -->
+    <div class="card">
+      <h2>3. Récapitulatif — ce qu'il peut se reverser (tous véhicules confondus)</h2>
+      <div id="zoneRecap"></div>
+      <div class="vigilance">
+        ⚠️ Le barème s'applique sur le <b>cumul annuel</b> de km professionnels, <b>par véhicule</b> (si tu changes de véhicule en cours d'année, chacun a son propre cumul et son propre palier — c'est la règle fiscale, on ne les additionne pas). Si un trajet correspond à une mission fixe et récurrente chez un même client, l'administration peut le requalifier en trajet domicile / lieu de travail habituel plutôt qu'en déplacement professionnel classique. Cette fiche ne remplace pas une validation par un expert-comptable.
+      </div>
+      <div class="actions">
+        <button onclick="genererFiche()">📄 Générer la fiche imprimable</button>
+        <button class="secondaire" onclick="exporterCSV()">Exporter CSV</button>
+        <button class="secondaire" onclick="exporterSauvegardeJSON()">💾 Sauvegarder (JSON)</button>
+        <button class="secondaire" onclick="document.getElementById('importJSON').click()">Importer une sauvegarde</button>
+        <input type="file" id="importJSON" accept=".json" style="display:none;" onchange="importerSauvegardeJSON(event)">
+      </div>
+    </div>
+
+    <p class="foot-note">Outil réalisé pour un usage personnel, sans garantie juridique — à valider avec un expert-comptable.</p>
+  </div>
+
+  <!-- FICHE IMPRIMABLE -->
+  <div id="fiche">
+    <div class="entete">
+      <div>
+        <h1>Fiche d'indemnités kilométriques</h1>
+        <div class="sub" style="margin-top:4px;">Année(s) <span id="fAnnee"></span></div>
+      </div>
+      <div class="droite">
+        Générée le <span id="fDateGen"></span><br>
+        Barème fiscal officiel par année
+      </div>
+    </div>
+
+    <div class="identite">
+      <div><b>Entreprise :</b> <span id="fEntreprise"></span></div>
+      <div><b>SIREN :</b> <span id="fSiren"></span></div>
+    </div>
+
+    <div id="fContenuPeriodes"></div>
+
+    <div class="barreme-ref" id="fBaremeTexte"></div>
+
+    <div class="signature">
+      <div>Fait à ______________________, le ______________________</div>
+      <div class="ligne-signature">Signature :</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const MOIS_FR = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+const CV_LABELS = {3:"3 CV et moins",4:"4 CV",5:"5 CV",6:"6 CV",7:"7 CV et plus"};
+const SENS_LABELS = {AR:"Aller-retour", A:"Aller", R:"Retour"};
+const LS_VEHICULES = "ik_v2_vehicules";
+const LS_TRAJETS = "ik_v2_trajets";
+const LS_BAREMES = "ik_v2_baremes";
+const LS_IDENTITE = "ik_v2_identite";
+const LS_MOIS_VERROUILLES = "ik_v2_mois_verrouilles";
+const LS_LIEUX = "ik_v2_lieux";
+const LS_TRAJETS_CONNUS = "ik_v2_trajets_connus";
+
+const BAREME_2026 = {
+  3:{r1:0.529, r2:0.316, c2:1065, r3:0.370},
+  4:{r1:0.606, r2:0.340, c2:1330, r3:0.407},
+  5:{r1:0.636, r2:0.357, c2:1395, r3:0.427},
+  6:{r1:0.665, r2:0.374, c2:1457, r3:0.447},
+  7:{r1:0.697, r2:0.394, c2:1515, r3:0.470},
+};
+
+function nouvelId(){ return Date.now() + '-' + Math.random().toString(36).slice(2,8); }
+
+// ---------- Chargement / sauvegarde ----------
+// Cache mémoire : garantit que l'outil reste utilisable pendant la session
+// même si localStorage est bloqué (le bandeau d'alerte prévient alors l'utilisateur).
+const cacheMemoire = {};
+let stockageIndisponible = false;
+
+function charger(cle, defaut){
+  if(cle in cacheMemoire) return cacheMemoire[cle];
+  try{
+    const v = JSON.parse(localStorage.getItem(cle));
+    return v===null||v===undefined ? defaut : v;
+  }catch(e){ return defaut; }
+}
+function sauver(cle, valeur){
+  cacheMemoire[cle] = valeur;
+  try{
+    localStorage.setItem(cle, JSON.stringify(valeur));
+  }catch(e){
+    if(!stockageIndisponible){
+      stockageIndisponible = true;
+      const bandeau = document.getElementById('alerteStockage');
+      if(bandeau) bandeau.style.display = 'block';
+    }
+  }
+}
+
+function chargerVehicules(){ return charger(LS_VEHICULES, []); }
+function sauverVehicules(v){ sauver(LS_VEHICULES, v); }
+function chargerTrajets(){ return charger(LS_TRAJETS, []); }
+function sauverTrajets(t){ sauver(LS_TRAJETS, t); }
+function chargerBaremes(){ return charger(LS_BAREMES, {}); }
+function sauverBaremes(b){ sauver(LS_BAREMES, b); }
+function chargerIdentite(){ return charger(LS_IDENTITE, {entreprise:"", siren:""}); }
+function sauverIdentite(id){ sauver(LS_IDENTITE, id); }
+
+// ---------- Verrouillage mensuel ----------
+// Un mois "clôturé" (transmis à l'expert-comptable) est verrouillé : plus d'ajout/suppression
+// de trajet dessus tant qu'il n'est pas explicitement déverrouillé.
+function chargerMoisVerrouilles(){ return charger(LS_MOIS_VERROUILLES, []); }
+function sauverMoisVerrouilles(m){ sauver(LS_MOIS_VERROUILLES, m); }
+function estMoisVerrouille(mois){ return chargerMoisVerrouilles().includes(mois); }
+function basculerVerrouMois(mois){
+  const liste = chargerMoisVerrouilles();
+  const idx = liste.indexOf(mois);
+  if(idx>=0) liste.splice(idx,1); else liste.push(mois);
+  sauverMoisVerrouilles(liste);
+  rafraichir();
+}
+
+// ---------- Lieux connus & trajets mémorisés ----------
+// Objectif : proposer les lieux déjà saisis (datalist) et retrouver automatiquement
+// la distance d'un trajet déjà enregistré, sans devoir la ressaisir à chaque fois.
+function chargerLieux(){ return charger(LS_LIEUX, []); }
+function sauverLieux(l){ sauver(LS_LIEUX, l); }
+function chargerTrajetsConnus(){ return charger(LS_TRAJETS_CONNUS, {}); }
+function sauverTrajetsConnus(t){ sauver(LS_TRAJETS_CONNUS, t); }
+
+function normaliserLieu(s){ return (s||'').trim().toLowerCase().replace(/\s+/g,' '); }
+// Un aller-retour (AR) parcourt environ le double d'un aller ou d'un retour seul : on ne
+// mélange jamais les deux catégories de distance sous la même clé mémorisée.
+function categorieDistance(sens){ return sens==='AR' ? 'ar' : 'simple'; }
+function clePaire(depart, arrivee, sens){
+  return normaliserLieu(depart) + '||' + normaliserLieu(arrivee) + '||' + categorieDistance(sens);
+}
+
+function afficherListeLieux(){
+  document.getElementById('listeLieux').innerHTML =
+    chargerLieux().map(l=>`<option value="${l}">`).join('');
+}
+
+// Retourne le trajet connu correspondant à depart/arrivee (ordre indifférent) pour ce sens, ou null.
+// Un aller et un retour partagent la même distance connue (même route, sens inverse) ; un aller-retour reste séparé.
+function trouverTrajetConnu(depart, arrivee, sens){
+  if(!depart || !arrivee) return null;
+  const connus = chargerTrajetsConnus();
+  return connus[clePaire(depart, arrivee, sens)] || connus[clePaire(arrivee, depart, sens)] || null;
+}
+
+// Appelé pendant la saisie (oninput) : si le couple départ/arrivée correspond à un trajet
+// déjà connu et que le km est vide, le pré-remplit — sans jamais écraser une valeur déjà tapée.
+function tenterAutoRemplissage(){
+  const depart = document.getElementById('fDepart').value;
+  const arrivee = document.getElementById('fArrivee').value;
+  const sens = document.getElementById('fSens').value;
+  const connu = trouverTrajetConnu(depart, arrivee, sens);
+  const indice = document.getElementById('indiceKmConnu');
+  const champKm = document.getElementById('fKm');
+  if(connu){
+    if(!champKm.value) champKm.value = connu.km;
+    indice.textContent = `✓ Trajet connu : ${fmtKm(connu.km)}`;
+    indice.style.display = 'block';
+    if(!document.getElementById('fMotif').value && connu.motif) document.getElementById('fMotif').value = connu.motif;
+  } else {
+    indice.style.display = 'none';
+  }
+}
+
+// Raccourci de saisie : si le motif tapé directement est composé de deux mots
+// séparés par un espace (ex. "Paris Lyon"), le reformate en "Paris/Lyon" en quittant le champ.
+function formaterMotifRapide(){
+  const champ = document.getElementById('fMotif');
+  const m = champ.value.trim().match(/^(\S+)\s+(\S+)$/);
+  if(m) champ.value = `${m[1]}/${m[2]}`;
+}
+
+// Mémorise le lieu (déduplication insensible à la casse) et le trajet (dernière distance validée).
+function enregistrerLieuEtTrajetConnu(depart, arrivee, km, motif, sens){
+  if(!depart || !arrivee) return;
+  const lieux = chargerLieux();
+  [depart, arrivee].forEach(l=>{
+    if(!lieux.some(x=>normaliserLieu(x)===normaliserLieu(l))) lieux.push(l);
+  });
+  sauverLieux(lieux);
+
+  const connus = chargerTrajetsConnus();
+  connus[clePaire(depart, arrivee, sens)] = {depart, arrivee, km, motif};
+  sauverTrajetsConnus(connus);
+}
+
+function initialiser(){
+  // Barèmes : seed 2022-2026 (identiques, confirmés) si rien n'existe encore
+  let baremes = chargerBaremes();
+  if(Object.keys(baremes).length===0){
+    [2022,2023,2024,2025,2026].forEach(a=>{ baremes[a] = JSON.parse(JSON.stringify(BAREME_2026)); });
+    sauverBaremes(baremes);
+  }
+  // Aucun véhicule ni identité pré-remplis : chaque entreprise renseigne les siens
+  // dans "Réglages ponctuels" à la première ouverture (outil générique, pas propre à une entreprise).
+
+  document.getElementById('idEntreprise').addEventListener('change', sauverIdentiteDepuisFormulaire);
+  document.getElementById('idSiren').addEventListener('change', sauverIdentiteDepuisFormulaire);
+}
+
+function sauverIdentiteDepuisFormulaire(){
+  sauverIdentite({
+    entreprise: document.getElementById('idEntreprise').value.trim(),
+    siren: document.getElementById('idSiren').value.trim()
+  });
+}
+
+// ---------- Barème ----------
+function montantBareme(annee, cv, km, elec){
+  const baremes = chargerBaremes();
+  const table = baremes[annee];
+  if(!table || !table[cv]) return 0;
+  const b = table[cv];
+  let m;
+  if(km <= 5000) m = km * b.r1;
+  else if(km <= 20000) m = km * b.r2 + b.c2;
+  else m = km * b.r3;
+  if(elec) m *= 1.2;
+  return m;
+}
+
+function afficherBaremes(){
+  const baremes = chargerBaremes();
+  const annees = Object.keys(baremes).map(Number).sort((a,b)=>b-a);
+  const bloc = document.getElementById('blocsBaremes');
+  bloc.innerHTML = annees.map(a=>{
+    const table = baremes[a];
+    const lignes = [3,4,5,6,7].map(cv=>{
+      const b = table[cv] || {r1:0,r2:0,c2:0,r3:0};
+      return `<tr>
+        <td>${CV_LABELS[cv]}</td>
+        <td><input type="number" step="0.001" value="${b.r1}" onchange="modifierBareme(${a},${cv},'r1',this.value)"></td>
+        <td><input type="number" step="0.001" value="${b.r2}" onchange="modifierBareme(${a},${cv},'r2',this.value)"></td>
+        <td><input type="number" step="1" value="${b.c2}" onchange="modifierBareme(${a},${cv},'c2',this.value)"></td>
+        <td><input type="number" step="0.001" value="${b.r3}" onchange="modifierBareme(${a},${cv},'r3',this.value)"></td>
+      </tr>`;
+    }).join('');
+    return `<details class="annee-bloc" ${a===new Date().getFullYear()?'open':''}>
+      <summary>Barème ${a}<span class="n">5 lignes CV · cliquer pour déplier</span></summary>
+      <table>
+        <thead><tr><th>Puissance</th><th class="num">≤ 5 000 km (×km)</th><th class="num">5 001-20 000 km (×km)</th><th class="num">+ forfait</th><th class="num">&gt; 20 000 km (×km)</th></tr></thead>
+        <tbody>${lignes}</tbody>
+      </table>
+      <button class="danger" style="margin-top:8px;" onclick="supprimerAnnee(${a})">Supprimer l'année ${a}</button>
+    </details>`;
+  }).join('');
+}
+
+function modifierBareme(annee, cv, champ, valeur){
+  const baremes = chargerBaremes();
+  if(!baremes[annee]) baremes[annee] = {};
+  if(!baremes[annee][cv]) baremes[annee][cv] = {r1:0,r2:0,c2:0,r3:0};
+  baremes[annee][cv][champ] = parseFloat(valeur) || 0;
+  sauverBaremes(baremes);
+  rafraichir();
+}
+
+function ajouterAnnee(){
+  const saisie = prompt("Année à ajouter (ex : 2027) :");
+  const annee = parseInt(saisie, 10);
+  if(!annee || annee < 2000 || annee > 2100){ if(saisie!==null) alert("Année invalide."); return; }
+  const baremes = chargerBaremes();
+  if(baremes[annee]){ alert("Cette année existe déjà."); return; }
+  const anneesExistantes = Object.keys(baremes).map(Number).sort((a,b)=>b-a);
+  const base = anneesExistantes.length ? baremes[anneesExistantes[0]] : BAREME_2026;
+  baremes[annee] = JSON.parse(JSON.stringify(base));
+  sauverBaremes(baremes);
+  afficherBaremes();
+  rafraichir();
+}
+
+function supprimerAnnee(annee){
+  if(!confirm(`Supprimer le barème ${annee} ? Les déplacements de cette année resteront enregistrés mais ne pourront plus être calculés tant qu'aucun barème n'est défini pour ${annee}.`)) return;
+  const baremes = chargerBaremes();
+  delete baremes[annee];
+  sauverBaremes(baremes);
+  afficherBaremes();
+  rafraichir();
+}
+
+// ---------- Véhicules ----------
+let vehiculeEnEdition = null;
+
+function afficherVehicules(){
+  const vehicules = chargerVehicules();
+  const corps = document.getElementById('corpsVehicules');
+  corps.innerHTML = vehicules.map(v=>`<tr>
+      <td>${v.nom}</td>
+      <td>${v.vehicule}</td>
+      <td>${v.immat || '—'}</td>
+      <td>${CV_LABELS[v.cv] || v.cv}</td>
+      <td>${v.elec ? 'Oui' : 'Non'}</td>
+      <td class="no-print" style="white-space:nowrap;">
+        <button class="mini secondaire" onclick="editerVehicule('${v.id}')">Éditer</button>
+        <button class="mini danger" onclick="supprimerVehicule('${v.id}')">Suppr.</button>
+      </td>
+    </tr>`).join('');
+
+  // Select véhicule pour la saisie de trajet
+  const sel = document.getElementById('fVehicule');
+  const courant = sel.value;
+  sel.innerHTML = vehicules.map(v=>`<option value="${v.id}">${v.nom} — ${v.vehicule}</option>`).join('');
+  if(vehicules.some(v=>v.id===courant)) sel.value = courant;
+}
+
+function ajouterOuModifierVehicule(){
+  const nom = document.getElementById('nvNom').value.trim() || "Sans nom";
+  const vehicule = document.getElementById('nvVehicule').value.trim() || "Véhicule";
+  const immat = document.getElementById('nvImmat').value.trim();
+  const cv = document.getElementById('nvCV').value;
+  const elec = document.getElementById('nvElec').checked;
+
+  const vehicules = chargerVehicules();
+  if(vehiculeEnEdition){
+    const idx = vehicules.findIndex(v=>v.id===vehiculeEnEdition);
+    if(idx>=0) vehicules[idx] = {...vehicules[idx], nom, vehicule, immat, cv, elec};
+    vehiculeEnEdition = null;
+    document.getElementById('btnVehicule').textContent = "+ Ajouter le véhicule";
+  } else {
+    vehicules.push({id: nouvelId(), nom, vehicule, immat, cv, elec});
+  }
+  sauverVehicules(vehicules);
+  document.getElementById('nvNom').value = '';
+  document.getElementById('nvVehicule').value = '';
+  document.getElementById('nvImmat').value = '';
+  document.getElementById('nvElec').checked = false;
+  rafraichir();
+}
+
+function editerVehicule(id){
+  const v = chargerVehicules().find(x=>x.id===id);
+  if(!v) return;
+  document.getElementById('nvNom').value = v.nom;
+  document.getElementById('nvVehicule').value = v.vehicule;
+  document.getElementById('nvImmat').value = v.immat;
+  document.getElementById('nvCV').value = v.cv;
+  document.getElementById('nvElec').checked = v.elec;
+  vehiculeEnEdition = id;
+  document.getElementById('btnVehicule').textContent = "Enregistrer les modifications";
+}
+
+function supprimerVehicule(id){
+  const enUsage = chargerTrajets().some(t=>t.vehiculeId===id);
+  if(enUsage){
+    alert("Ce véhicule a des déplacements enregistrés. Supprime ou réaffecte d'abord ces déplacements avant de retirer le véhicule.");
+    return;
+  }
+  if(!confirm("Supprimer ce véhicule ?")) return;
+  sauverVehicules(chargerVehicules().filter(v=>v.id!==id));
+  rafraichir();
+}
+
+// ---------- Trajets ----------
+function ouvrirGoogleMaps(){
+  const depart = document.getElementById('fDepart').value.trim();
+  const arrivee = document.getElementById('fArrivee').value.trim();
+  if(!depart || !arrivee){
+    alert("Renseigne le point de départ et le point d'arrivée pour ouvrir l'itinéraire.");
+    return;
+  }
+  const url = `https://www.google.com/maps/dir/${encodeURIComponent(depart)}/${encodeURIComponent(arrivee)}`;
+  window.open(url, '_blank');
+  // La distance affichée sur Maps reste à reporter manuellement dans "Km parcourus" : pas de lecture automatique, pas de clé API.
+}
+
+function ajouterTrajet(){
+  const vehiculeId = document.getElementById('fVehicule').value;
+  const date = document.getElementById('fDate').value;
+  const sens = document.getElementById('fSens').value;
+  const depart = document.getElementById('fDepart').value.trim();
+  const arrivee = document.getElementById('fArrivee').value.trim();
+  let motif = document.getElementById('fMotif').value.trim();
+  const reference = document.getElementById('fReference').value.trim();
+  const km = parseFloat(document.getElementById('fKm').value);
+
+  if(!motif && depart && arrivee) motif = `${depart} → ${arrivee}`;
+
+  if(!vehiculeId || !date || !motif || !km || km<=0){
+    alert("Merci de renseigner un véhicule, une date, un motif (ou un départ/arrivée) et un nombre de km valide.");
+    return;
+  }
+  if(estMoisVerrouille(date.slice(0,7))){
+    alert(`Le mois ${libelleMois(date.slice(0,7))} est verrouillé (clôturé). Déverrouille-le d'abord dans le récapitulatif mensuel si tu dois vraiment ajouter un trajet dessus.`);
+    return;
+  }
+
+  // Validateur : si ce couple départ/arrivée est déjà connu avec une distance très différente,
+  // on prévient avant d'enregistrer (coquille de frappe probable) sans bloquer definitivement.
+  const connu = trouverTrajetConnu(depart, arrivee, sens);
+  if(connu && Math.abs(km - connu.km) / connu.km > 0.15){
+    const continuer = confirm(`Ce trajet (${depart} → ${arrivee}) fait habituellement ${fmtKm(connu.km)}. Tu as saisi ${fmtKm(km)}, soit un écart de plus de 15 %.\n\nContinuer quand même ?`);
+    if(!continuer) return;
+  }
+
+  const trajets = chargerTrajets();
+  trajets.push({id: nouvelId(), vehiculeId, date, sens, motif, km, depart, arrivee, reference});
+  sauverTrajets(trajets);
+  enregistrerLieuEtTrajetConnu(depart, arrivee, km, motif, sens);
+  document.getElementById('fDepart').value = '';
+  document.getElementById('fArrivee').value = '';
+  document.getElementById('fMotif').value = '';
+  document.getElementById('fKm').value = '';
+  document.getElementById('fReference').value = '';
+  document.getElementById('indiceKmConnu').style.display = 'none';
+  rafraichir(date.slice(0,4));
+}
+
+// Pré-remplit le formulaire de saisie avec le trajet inverse d'un "Aller" existant
+// (véhicule, lieux inversés, km/motif si connus) — il ne reste plus qu'à corriger la date.
+function preremplirRetour(id){
+  const trajet = chargerTrajets().find(t=>t.id===id);
+  if(!trajet) return;
+
+  document.getElementById('fVehicule').value = trajet.vehiculeId;
+  document.getElementById('fSens').value = 'R';
+  document.getElementById('fDepart').value = trajet.arrivee || '';
+  document.getElementById('fArrivee').value = trajet.depart || '';
+  document.getElementById('fReference').value = trajet.reference || '';
+  document.getElementById('fMotif').value = (trajet.depart && trajet.arrivee) ? `${trajet.arrivee} → ${trajet.depart}` : '';
+  document.getElementById('fKm').value = '';
+  tenterAutoRemplissage();
+  if(!document.getElementById('fKm').value) document.getElementById('fKm').value = trajet.km;
+
+  // Date pré-remplie avec celle de l'aller à titre de point de départ — à corriger par l'utilisateur.
+  const champDate = document.getElementById('fDate');
+  champDate.value = trajet.date;
+  champDate.scrollIntoView({behavior:'smooth', block:'center'});
+  champDate.focus();
+}
+
+// Duplique un trajet à l'identique (même sens, mêmes lieux, même km) — utile pour un trajet
+// hebdomadaire récurrent (ex. la même mission chaque semaine) : il ne reste qu'à corriger la date.
+function dupliquerTrajet(id){
+  const trajet = chargerTrajets().find(t=>t.id===id);
+  if(!trajet) return;
+
+  document.getElementById('fVehicule').value = trajet.vehiculeId;
+  document.getElementById('fSens').value = trajet.sens || 'AR';
+  document.getElementById('fDepart').value = trajet.depart || '';
+  document.getElementById('fArrivee').value = trajet.arrivee || '';
+  document.getElementById('fMotif').value = trajet.motif || '';
+  document.getElementById('fKm').value = trajet.km;
+  document.getElementById('fReference').value = trajet.reference || '';
+  tenterAutoRemplissage();
+
+  // Date pré-remplie avec celle du trajet copié à titre de point de départ — à corriger par l'utilisateur.
+  const champDate = document.getElementById('fDate');
+  champDate.value = trajet.date;
+  champDate.scrollIntoView({behavior:'smooth', block:'center'});
+  champDate.focus();
+}
+
+function supprimerTrajet(id){
+  const trajets = chargerTrajets();
+  const t = trajets.find(x=>x.id===id);
+  if(t && estMoisVerrouille(t.date.slice(0,7))){
+    alert(`Le mois ${libelleMois(t.date.slice(0,7))} est verrouillé (clôturé). Déverrouille-le d'abord dans le récapitulatif mensuel pour modifier ce trajet.`);
+    return;
+  }
+  sauverTrajets(trajets.filter(x=>x.id!==id));
+  rafraichir();
+}
+
+function anneesDisponibles(trajets){
+  const s = new Set(trajets.map(t=>t.date.slice(0,4)));
+  s.add(String(new Date().getFullYear()));
+  return Array.from(s).sort().reverse();
+}
+
+// ---------- Filtres période (années / mois) ----------
+// Menus déroulants à cases à cocher : plusieurs mois et/ou plusieurs années peuvent être
+// affichés en même temps dans "Déplacements enregistrés" et le récapitulatif ci-dessous.
+// Le calcul du barème, lui, reste fait année par année (règle fiscale) : voir calculPeriode().
+let filtreAnnees = new Set();
+let filtreMois = new Set([1,2,3,4,5,6,7,8,9,10,11,12]);
+
+function toggleMenuDeroulant(id){
+  const cible = document.getElementById(id);
+  const etaitOuvert = cible.classList.contains('ouvert');
+  document.querySelectorAll('.menu-deroulant').forEach(d=>d.classList.remove('ouvert'));
+  if(!etaitOuvert) cible.classList.add('ouvert');
+}
+document.addEventListener('click', e=>{
+  if(!e.target.closest('.menu-deroulant')){
+    document.querySelectorAll('.menu-deroulant.ouvert').forEach(d=>d.classList.remove('ouvert'));
+  }
+});
+
+function afficherFiltresPeriode(){
+  const anneesDispo = anneesDisponibles(chargerTrajets());
+  if(filtreAnnees.size===0 && anneesDispo.length){
+    const anneeCourante = String(new Date().getFullYear());
+    filtreAnnees = new Set([anneesDispo.includes(anneeCourante) ? anneeCourante : anneesDispo[0]]);
+  }
+  document.getElementById('casesAnnees').innerHTML = anneesDispo.map(a=>
+    `<label><input type="checkbox" ${filtreAnnees.has(a)?'checked':''} onchange="basculerAnnee('${a}', this.checked)"> ${a}</label>`
+  ).join('');
+  document.getElementById('resumeAnnees').textContent =
+    filtreAnnees.size===anneesDispo.length ? 'Toutes' :
+    filtreAnnees.size===0 ? 'Aucune' : Array.from(filtreAnnees).sort().join(', ');
+
+  document.getElementById('casesMois').innerHTML = MOIS_FR.map((nom,idx)=>
+    `<label><input type="checkbox" ${filtreMois.has(idx+1)?'checked':''} onchange="basculerMois(${idx+1}, this.checked)"> ${nom}</label>`
+  ).join('');
+  document.getElementById('resumeMois').textContent =
+    filtreMois.size===12 ? 'Tous' :
+    filtreMois.size===0 ? 'Aucun' : Array.from(filtreMois).sort((a,b)=>a-b).map(m=>MOIS_FR[m-1].slice(0,3)).join(', ');
+}
+
+function basculerAnnee(annee, coche){ coche ? filtreAnnees.add(annee) : filtreAnnees.delete(annee); rafraichir(); }
+function basculerMois(mois, coche){ coche ? filtreMois.add(mois) : filtreMois.delete(mois); rafraichir(); }
+function basculerToutAnnees(tout){ filtreAnnees = new Set(tout ? anneesDisponibles(chargerTrajets()) : []); rafraichir(); }
+function basculerToutMois(tout){ filtreMois = new Set(tout ? [1,2,3,4,5,6,7,8,9,10,11,12] : []); rafraichir(); }
+
+// Calcule chaque année sélectionnée séparément (le barème ne mélange jamais deux années),
+// puis ne garde que les mois cochés pour l'affichage — les totaux affichés ne portent
+// que sur la sélection visible, pas sur l'année complète si des mois sont décochés.
+function calculPeriode(){
+  return Array.from(filtreAnnees).sort().map(annee=>{
+    const resultat = calculAnnee(annee);
+
+    const parVehicule = resultat.parVehicule.map(r=>{
+      const recap = r.recap.filter(x=>filtreMois.has(parseInt(x.mois.slice(5,7),10)));
+      const lignes = r.lignes.filter(l=>filtreMois.has(parseInt(l.date.slice(5,7),10)));
+      return {
+        vehicule: r.vehicule, lignes, recap,
+        totalKm: recap.reduce((s,x)=>s+x.kmDuMois,0),
+        totalMontant: recap.reduce((s,x)=>s+x.ikDuMois,0)
+      };
+    }).filter(r=>r.lignes.length>0);
+
+    const recapGlobal = resultat.recapGlobal.filter(x=>filtreMois.has(parseInt(x.mois.slice(5,7),10)));
+    return {
+      annee, parVehicule, recapGlobal,
+      totalKm: recapGlobal.reduce((s,x)=>s+x.kmDuMois,0),
+      totalMontant: recapGlobal.reduce((s,x)=>s+x.ikDuMois,0)
+    };
+  });
+}
+
+function construireTableauMois(recapGlobal, totalKm, totalMontant, labelTotal){
+  const lignes = recapGlobal.map(r=>{
+    const verrouille = estMoisVerrouille(r.mois);
+    return `<tr>
+      <td>${libelleMois(r.mois)}</td>
+      <td class="num">${fmtKm(r.kmDuMois)}</td>
+      <td class="num">${fmtKm(r.cumulKm)}</td>
+      <td class="num">${fmtEuro(r.montantCumule)}</td>
+      <td class="num" style="color:var(--ok);font-weight:600;">${fmtEuro(r.ikDuMois)}</td>
+      <td class="no-print"><button class="mini ${verrouille ? '' : 'secondaire'}" onclick="basculerVerrouMois('${r.mois}')">${verrouille ? '🔒 Clôturé' : '🔓 Clôturer'}</button></td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="6" class="empty">Aucun mois sélectionné pour cette année.</td></tr>`;
+
+  return `<table>
+    <thead><tr><th>Mois</th><th class="num">Km du mois</th><th class="num">Km cumulés</th><th class="num">Montant cumulé (barème)</th><th class="num">IK à verser ce mois</th><th class="no-print">Clôture</th></tr></thead>
+    <tbody>${lignes}</tbody>
+    <tfoot><tr class="total-row"><td>${labelTotal}</td><td class="num">${fmtKm(totalKm)}</td><td></td><td></td><td class="num">${fmtEuro(totalMontant)}</td><td class="no-print"></td></tr></tfoot>
+  </table>`;
+}
+
+// ---------- Calcul (par véhicule, puis agrégation mensuelle globale) ----------
+function calculVehiculeAnnee(vehicule, annee){
+  const trajets = chargerTrajets()
+    .filter(t=>t.vehiculeId===vehicule.id && t.date.slice(0,4)===annee)
+    .sort((a,b)=> a.date.localeCompare(b.date));
+
+  let cumulKm = 0;
+  const lignes = trajets.map(t=>{
+    cumulKm += t.km;
+    return {...t, cumulKm};
+  });
+
+  const parMois = {};
+  lignes.forEach(l=>{ parMois[l.date.slice(0,7)] = l.cumulKm; });
+  const moisTries = Object.keys(parMois).sort();
+
+  let cumulPrecedent = 0, montantPrecedent = 0;
+  const recap = moisTries.map(m=>{
+    const cumulKmMois = parMois[m];
+    const kmDuMois = cumulKmMois - cumulPrecedent;
+    const montantCumule = montantBareme(annee, vehicule.cv, cumulKmMois, vehicule.elec);
+    const ikDuMois = montantCumule - montantPrecedent;
+    cumulPrecedent = cumulKmMois; montantPrecedent = montantCumule;
+    return {mois:m, kmDuMois, cumulKm:cumulKmMois, montantCumule, ikDuMois};
+  });
+
+  return {vehicule, lignes, recap, totalKm: cumulKm, totalMontant: montantPrecedent};
+}
+
+// Cumul (km, montant) du véhicule à un mois donné (reporte la dernière valeur connue)
+function cumulAuMois(recap, mois){
+  let dernier = {cumulKm:0, montantCumule:0};
+  for(const r of recap){
+    if(r.mois > mois) break;
+    dernier = r;
+  }
+  return dernier;
+}
+
+function calculAnnee(annee){
+  const vehicules = chargerVehicules();
+  const parVehicule = vehicules
+    .map(v=>calculVehiculeAnnee(v, annee))
+    .filter(r=>r.lignes.length>0 || r.recap.length>0);
+
+  const moisGlobaux = Array.from(new Set(parVehicule.flatMap(r=>r.recap.map(x=>x.mois)))).sort();
+
+  let cumulKmPrec = 0, cumulMontantPrec = 0;
+  const recapGlobal = moisGlobaux.map(m=>{
+    let cumulKm = 0, cumulMontant = 0;
+    parVehicule.forEach(r=>{
+      const c = cumulAuMois(r.recap, m);
+      cumulKm += c.cumulKm;
+      cumulMontant += c.montantCumule;
+    });
+    const kmDuMois = cumulKm - cumulKmPrec;
+    const ikDuMois = cumulMontant - cumulMontantPrec;
+    cumulKmPrec = cumulKm; cumulMontantPrec = cumulMontant;
+    return {mois:m, kmDuMois, cumulKm, montantCumule: cumulMontant, ikDuMois};
+  });
+
+  return {parVehicule, recapGlobal, totalKm: cumulKmPrec, totalMontant: cumulMontantPrec};
+}
+
+function fmtEuro(n){ return n.toLocaleString('fr-FR',{minimumFractionDigits:2, maximumFractionDigits:2}) + ' €'; }
+function fmtKm(n){ return n.toLocaleString('fr-FR') + ' km'; }
+function libelleMois(m){ const [a,mm] = m.split('-'); return MOIS_FR[parseInt(mm,10)-1] + ' ' + a; }
+
+// ---------- Rendu ----------
+function rafraichir(forcerAnnee){
+  const identite = chargerIdentite();
+  document.getElementById('idEntreprise').value = identite.entreprise || '';
+  document.getElementById('idSiren').value = identite.siren || '';
+  document.getElementById('resumeEntreprise').textContent = identite.entreprise
+    ? `— ${identite.entreprise}${identite.siren ? ' · SIREN ' + identite.siren : ''}` : '— à renseigner';
+
+  afficherVehicules();
+  afficherBaremes();
+  afficherListeLieux();
+
+  const vehiculesResume = chargerVehicules();
+  document.getElementById('resumeVehicules').textContent = vehiculesResume.length
+    ? `— ${vehiculesResume.length} véhicule${vehiculesResume.length>1?'s':''} : ${vehiculesResume.map(v=>v.vehicule).join(', ')}` : '— aucun véhicule';
+  const anneesBareme = Object.keys(chargerBaremes()).map(Number).sort();
+  document.getElementById('resumeBaremes').textContent = anneesBareme.length
+    ? `— ${anneesBareme[0]} à ${anneesBareme[anneesBareme.length-1]} configurés` : '— aucun barème configuré';
+
+  if(forcerAnnee) filtreAnnees.add(forcerAnnee);
+  afficherFiltresPeriode();
+
+  const resultatsPeriode = calculPeriode();
+
+  // Table trajets (toutes années/véhicules sélectionnés confondus, triés par date)
+  const toutesLignes = resultatsPeriode.flatMap(rp=>
+    rp.parVehicule.flatMap(r=>r.lignes.map(l=>({...l, nomVehicule: r.vehicule.nom + ' — ' + r.vehicule.vehicule})))
+  ).sort((a,b)=>a.date.localeCompare(b.date));
+  const corps = document.getElementById('corpsTrajets');
+  if(toutesLignes.length===0){
+    corps.innerHTML = '';
+    document.getElementById('videTrajets').style.display = 'block';
+  } else {
+    document.getElementById('videTrajets').style.display = 'none';
+    corps.innerHTML = toutesLignes.map(l=>{
+      const verrouille = estMoisVerrouille(l.date.slice(0,7));
+      const sens = l.sens || 'AR';
+      const boutonRetour = sens==='A'
+        ? `<button class="mini secondaire" onclick="preremplirRetour('${l.id}')">↩ Ajouter le retour</button>` : '';
+      const boutonCopier = `<button class="mini secondaire" onclick="dupliquerTrajet('${l.id}')">📋 Dupliquer</button>`;
+      return `<tr${verrouille ? ' style="opacity:.65;"' : ''}>
+        <td>${l.date.split('-').reverse().join('/')}</td>
+        <td>${l.nomVehicule}</td>
+        <td>${SENS_LABELS[sens]}</td>
+        <td>${l.motif}</td>
+        <td>${l.reference || '—'}</td>
+        <td class="num">${fmtKm(l.km)}</td>
+        <td class="num">${fmtKm(l.cumulKm)}</td>
+        <td class="no-print" style="white-space:nowrap;">${verrouille ? '🔒' : `${boutonCopier} ${boutonRetour} <button class="danger" onclick="supprimerTrajet('${l.id}')">Suppr.</button>`}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // Alertes de seuil (calculées sur l'année complète, indépendamment du filtre mois,
+  // pour ne jamais masquer un palier qui approche vraiment)
+  const MARGE_SEUIL = 500;
+  const alertes = [];
+  Array.from(filtreAnnees).forEach(annee=>{
+    calculAnnee(annee).parVehicule.forEach(r=>{
+      [5000, 20000].forEach(seuil=>{
+        if(r.totalKm < seuil && r.totalKm >= seuil - MARGE_SEUIL){
+          alertes.push(`<b>${r.vehicule.nom} — ${r.vehicule.vehicule}</b> (${annee}) : ${fmtKm(r.totalKm)} cumulés, à moins de ${seuil-r.totalKm} km du palier des ${fmtKm(seuil)} (le taux au km change au-delà).`);
+        }
+      });
+    });
+  });
+  document.getElementById('alertesSeuil').innerHTML = alertes.length
+    ? `<div class="alerte-seuil">⚠️ ${alertes.join('<br>')}</div>` : '';
+
+  // Récapitulatif : un tableau par année sélectionnée (le barème ne mélange jamais deux années)
+  const zoneRecap = document.getElementById('zoneRecap');
+  if(resultatsPeriode.length===0){
+    zoneRecap.innerHTML = '<p class="empty">Sélectionne au moins une année ci-dessus.</p>';
+  } else {
+    zoneRecap.innerHTML = resultatsPeriode.map(rp=>
+      `<h3 style="color:var(--bleu);font-size:.95rem;margin:14px 0 8px;">Année ${rp.annee}</h3>` +
+      construireTableauMois(rp.recapGlobal, rp.totalKm, rp.totalMontant, `Total ${rp.annee} (sélection)`)
+    ).join('');
+    if(resultatsPeriode.length>1){
+      const totalKmToutes = resultatsPeriode.reduce((s,rp)=>s+rp.totalKm,0);
+      const totalMontantToutes = resultatsPeriode.reduce((s,rp)=>s+rp.totalMontant,0);
+      zoneRecap.innerHTML += `<div class="vigilance" style="background:var(--bleu-clair);border-color:var(--bleu);color:var(--bleu);">
+        <b>Total toutes années sélectionnées :</b> ${fmtKm(totalKmToutes)} — ${fmtEuro(totalMontantToutes)}
+      </div>`;
+    }
+  }
+}
+
+// ---------- Fiche imprimable ----------
+function genererFiche(){
+  const resultatsPeriode = calculPeriode();
+  if(resultatsPeriode.length===0){ alert("Sélectionne au moins une année (et un mois) avant de générer la fiche."); return; }
+
+  document.getElementById('fAnnee').textContent = resultatsPeriode.map(rp=>rp.annee).join(', ');
+  document.getElementById('fDateGen').textContent = new Intl.DateTimeFormat('fr-FR',{weekday:'long', day:'2-digit', month:'long', year:'numeric'}).format(new Date());
+
+  const identite = chargerIdentite();
+  document.getElementById('fEntreprise').textContent = identite.entreprise || '—';
+  document.getElementById('fSiren').textContent = identite.siren || '—';
+
+  const baremes = chargerBaremes();
+  document.getElementById('fContenuPeriodes').innerHTML = resultatsPeriode.map(rp=>{
+    const {annee, parVehicule, recapGlobal, totalKm, totalMontant} = rp;
+
+    const synthese = parVehicule.map(r=>
+      `<tr><td>${r.vehicule.nom} — ${r.vehicule.vehicule}${r.vehicule.immat ? ' ('+r.vehicule.immat+')' : ''}</td><td class="num">${fmtKm(r.totalKm)}</td><td class="num">${fmtEuro(r.totalMontant)}</td></tr>`
+    ).join('') + `<tr class="total-row"><td>Total</td><td class="num">${fmtKm(totalKm)}</td><td class="num">${fmtEuro(totalMontant)}</td></tr>`;
+
+    const moisTable = recapGlobal.map(r=>`<tr>
+        <td>${libelleMois(r.mois)}</td>
+        <td class="num">${fmtKm(r.kmDuMois)}</td>
+        <td class="num">${fmtKm(r.cumulKm)}</td>
+        <td class="num">${fmtEuro(r.montantCumule)}</td>
+        <td class="num">${fmtEuro(r.ikDuMois)}</td>
+      </tr>`).join('') || '<tr><td colspan="5" class="empty">Aucun déplacement pour cette sélection</td></tr>';
+
+    const detailVehicules = parVehicule.map(r=>{
+      const b = (baremes[annee] || {})[r.vehicule.cv] || {r1:0,r2:0,c2:0,r3:0};
+      return `<h3>${r.vehicule.nom} — ${r.vehicule.vehicule} (${r.vehicule.immat || 'sans immat.'}) — ${CV_LABELS[r.vehicule.cv]}${r.vehicule.elec ? ' · électrique (+20%)' : ''}</h3>
+      <table>
+        <thead><tr><th>Date</th><th>Sens</th><th>Trajet / motif</th><th>Réf.</th><th class="num">Km</th><th class="num">Km cumulés</th></tr></thead>
+        <tbody>${r.lignes.map(l=>`<tr><td>${l.date.split('-').reverse().join('/')}</td><td>${SENS_LABELS[l.sens || 'AR']}</td><td>${l.motif}</td><td>${l.reference || '—'}</td><td class="num">${fmtKm(l.km)}</td><td class="num">${fmtKm(l.cumulKm)}</td></tr>`).join('')}</tbody>
+      </table>
+      <div class="barreme-ref">Total véhicule : ${fmtKm(r.totalKm)} — ${fmtEuro(r.totalMontant)}. Barème ${annee} (${CV_LABELS[r.vehicule.cv]}) : ≤5 000 km : km×${b.r1} — 5 001-20 000 km : km×${b.r2}+${b.c2} — &gt;20 000 km : km×${b.r3}.</div>`;
+    }).join('');
+
+    return `<h2>Année ${annee} — Synthèse</h2>
+    <table>
+      <thead><tr><th>Véhicule</th><th class="num">Km parcourus</th><th class="num">Montant IK</th></tr></thead>
+      <tbody>${synthese}</tbody>
+    </table>
+    <h2>Année ${annee} — Récapitulatif mensuel (tous véhicules)</h2>
+    <table>
+      <thead><tr><th>Mois</th><th class="num">Km du mois</th><th class="num">Km cumulés</th><th class="num">Montant cumulé</th><th class="num">IK du mois</th></tr></thead>
+      <tbody>${moisTable}</tbody>
+      <tfoot><tr class="total-row"><td>Total ${annee} (sélection)</td><td class="num">${fmtKm(totalKm)}</td><td></td><td></td><td class="num">${fmtEuro(totalMontant)}</td></tr></tfoot>
+    </table>
+    ${detailVehicules}`;
+  }).join('<div style="break-before:page;"></div>');
+
+  document.getElementById('fBaremeTexte').textContent =
+    "Barème kilométrique par véhicule et par année, source administration fiscale (impots.gouv.fr / BOFiP). Chaque véhicule suit son propre cumul annuel et son propre palier. Document généré automatiquement, sans garantie juridique — à faire valider par un expert-comptable.";
+
+  window.print();
+}
+
+// ---------- Export / Sauvegarde ----------
+function exporterCSV(){
+  const anneesSelectionnees = Array.from(filtreAnnees);
+  if(anneesSelectionnees.length===0){ alert("Sélectionne au moins une année avant d'exporter."); return; }
+  const vehicules = chargerVehicules();
+  const trajets = chargerTrajets()
+    .filter(t=>anneesSelectionnees.includes(t.date.slice(0,4)) && filtreMois.has(parseInt(t.date.slice(5,7),10)))
+    .sort((a,b)=>a.date.localeCompare(b.date));
+  let csv = "Date;Vehicule;Sens;Motif;Depart;Arrivee;Reference;Km\n";
+  trajets.forEach(t=>{
+    const v = vehicules.find(x=>x.id===t.vehiculeId);
+    const nomV = v ? `${v.nom} - ${v.vehicule}` : 'Véhicule supprimé';
+    const champ = s => `"${(s||'').replace(/"/g,'""')}"`;
+    csv += `${t.date};${champ(nomV)};${champ(SENS_LABELS[t.sens || 'AR'])};${champ(t.motif)};${champ(t.depart)};${champ(t.arrivee)};${champ(t.reference)};${t.km}\n`;
+  });
+  const suffixe = anneesSelectionnees.length===1 ? anneesSelectionnees[0] : anneesSelectionnees.slice().sort().join('-');
+  telecharger(csv, `Trajets_IK_${suffixe}.csv`, 'text/csv;charset=utf-8;');
+}
+
+function exporterSauvegardeJSON(){
+  const sauvegarde = {
+    version: 2,
+    dateExport: new Date().toISOString(),
+    identite: chargerIdentite(),
+    vehicules: chargerVehicules(),
+    trajets: chargerTrajets(),
+    baremes: chargerBaremes(),
+    moisVerrouilles: chargerMoisVerrouilles(),
+    lieux: chargerLieux(),
+    trajetsConnus: chargerTrajetsConnus()
+  };
+  const horodatage = new Date().toISOString().slice(0,10);
+  telecharger(JSON.stringify(sauvegarde, null, 2), `Sauvegarde_IK_${horodatage}.json`, 'application/json');
+}
+
+function importerSauvegardeJSON(evenement){
+  const fichier = evenement.target.files[0];
+  if(!fichier) return;
+  const lecteur = new FileReader();
+  lecteur.onload = e=>{
+    try{
+      const data = JSON.parse(e.target.result);
+      if(!data.vehicules || !data.trajets || !data.baremes) throw new Error("Format de sauvegarde non reconnu.");
+      if(!confirm("Importer ce fichier va REMPLACER les véhicules, déplacements, barèmes et identité actuellement enregistrés dans ce navigateur. Continuer ?")) return;
+      if(data.identite) sauverIdentite(data.identite);
+      sauverVehicules(data.vehicules);
+      sauverTrajets(data.trajets);
+      sauverBaremes(data.baremes);
+      sauverMoisVerrouilles(data.moisVerrouilles || []);
+      sauverLieux(data.lieux || []);
+      sauverTrajetsConnus(data.trajetsConnus || {});
+      rafraichir();
+      alert("Sauvegarde importée.");
+    }catch(err){
+      alert("Impossible de lire ce fichier : " + err.message);
+    }
+  };
+  lecteur.readAsText(fichier);
+  evenement.target.value = '';
+}
+
+function telecharger(contenu, nomFichier, type){
+  const blob = new Blob([contenu], {type});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nomFichier;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ---------- Init ----------
+initialiser();
+document.getElementById('fDate').valueAsDate = new Date();
+rafraichir();
+</script>
+</body>
+</html>
