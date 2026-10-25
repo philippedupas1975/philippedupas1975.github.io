@@ -23,3 +23,6 @@ cv-interactif.html
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Démo liée au poste LNA — retirée du site le 25/10/2026, gardée en local
+demo-arbre-apa-ash.html

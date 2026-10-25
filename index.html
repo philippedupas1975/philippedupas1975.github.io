@@ -234,10 +234,10 @@
 
   <!-- HERO -->
   <div class="hero">
-    <div class="hero-tag">Comptable clients · LNA Santé</div>
+    <div class="hero-tag">Consultant formateur · Almeria</div>
     <h1>Philippe <span>Dupas</span></h1>
     <p>
-      Comptable dans le secteur médico-social, je construis des outils concrets
+      Comptable de formation, aujourd'hui consultant formateur, je construis des outils concrets
       pour automatiser et fiabiliser les processus métier.
       En montée en compétences active sur les données et l'IA.
     </p>
@@ -311,30 +311,6 @@
         <a href="demo-carte-france.html" class="project-link">Démo : préfectures &amp; population de France →</a>
       </div>
 
-      <div class="project-card">
-        <div class="project-icon">⚖️</div>
-        <h3>Arbre de décision APA / ASH</h3>
-        <p>Questionnaire guidé qui oriente vers l'éligibilité de principe à l'APA et à l'ASH, d'après les critères publics.</p>
-        <div class="project-tags">
-          <span class="tag">HTML</span>
-          <span class="tag">JS</span>
-          <span class="tag">Métier</span>
-        </div>
-        <a href="demo-arbre-apa-ash.html" class="project-link">Essayer la démo →</a>
-      </div>
-
-      <div class="project-card">
-        <div class="project-icon">⚡</div>
-        <h3>Pipeline Dust → Excel</h3>
-        <p>Formulaire HTML Dust connecté à Power Automate pour alimenter automatiquement un fichier Excel de suivi.</p>
-        <div class="project-tags">
-          <span class="tag">Dust AI</span>
-          <span class="tag">Power Automate</span>
-          <span class="tag">Excel</span>
-        </div>
-        <span class="project-link disabled">Usage interne LNA</span>
-      </div>
-
     </div>
   </section>
 
@@ -345,8 +321,16 @@
       <div class="tl-item">
         <div class="tl-dot"></div>
         <div class="tl-content">
+          <h4>Consultant formateur — Almeria</h4>
+          <span>Octobre 2026 → aujourd'hui</span>
+          <p>Prestataire de services informatiques pour TPE/PME : logiciels de gestion (Sage, EBP…), Microsoft 365, formation.</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-content">
           <h4>Comptable clients — LNA Santé (CDI)</h4>
-          <span>2023 → aujourd'hui · La Haye-Fouassière (44)</span>
+          <span>2023 → 2026 · La Haye-Fouassière (44)</span>
           <p>Paramétrage APA/ASH, recouvrement Conseils Départementaux. Développement d'outils d'automatisation internes (HTML, Power Automate, agents IA).</p>
         </div>
       </div>
@@ -363,7 +347,7 @@
         <div class="tl-content">
           <h4>Parcours de transition — artisanat &amp; gestion PME</h4>
           <span>2014 – 2023 · Loire-Atlantique</span>
-          <p>CAP Ébéniste (reconversion artisanat), puis missions de secrétaire / assistant comptable en PME, collectivité (Rectorat de Nantes) et BTP. Activité indépendante Adiuvare44 (comptabilité, gestion administrative).</p>
+          <p>CAP Ébéniste (reconversion artisanat), puis missions de secrétaire / assistant comptable en PME, collectivité (Rectorat de Nantes) et BTP.</p>
         </div>
       </div>
       <div class="tl-item">
@@ -388,9 +372,9 @@
   <section id="contact">
     <div class="section-title">Contact</div>
     <div class="contact-box">
-      <p>Ouvert aux échanges sur l'IA appliquée au secteur médico-social, l'automatisation des processus, et les opportunités professionnelles.</p>
+      <p>Ouvert aux échanges sur l'IA appliquée aux outils de gestion et l'automatisation des processus.</p>
       <div class="contact-links">
-        <a href="mailto:philippe.dupas1975@gmail.com" class="btn btn-primary">✉ Envoyer un email</a>
+        <a href="#contact" id="mail-btn" class="btn btn-primary">✉ Envoyer un email</a>
         <a href="https://github.com/philippedupas1975" target="_blank" class="btn btn-outline">GitHub</a>
       </div>
     </div>
@@ -399,6 +383,15 @@
   <footer>
     © 2026 Philippe Dupas · Construit avec HTML/CSS · Hébergé sur GitHub Pages
   </footer>
+
+  <script>
+    // Adresse assemblée au clic : absente du code source pour les robots collecteurs
+    document.getElementById('mail-btn').addEventListener('click', function (e) {
+      e.preventDefault();
+      var u = ['philippe', 'dupas1975'].join('.'), d = ['gmail', 'com'].join('.');
+      location.href = 'mailto:' + u + '@' + d;
+    });
+  </script>
 
 </body>
 </html>
